@@ -2,24 +2,218 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useTranslation } from '@/lib/i18n-context';
 import {
-  CreditCard,
   Check,
   Copy,
   Gift,
   ShieldCheck,
   Sparkles,
-  ArrowRight,
   ExternalLink,
   HelpCircle,
   ShoppingBag,
   Zap,
   Globe,
-  Share2,
+  ArrowLeft,
+  ArrowRight,
 } from 'lucide-react';
 
+const CONTENT = {
+  ar: {
+    breadcrumbHome: 'الرئيسية',
+    breadcrumbCurrent: 'كود برومو بطاقة ريدوت باي',
+    badge: 'أحدث أكواد خصم وتخفيض حصرية لسنة 2026',
+    titlePrefix: 'كود برومو بطاقة ريدوت باي',
+    titleBrand: 'RedotPay',
+    subtitle1: 'استخدم كود برومو بطاقة ريدوت باي الافتراضية',
+    subtitle2: 'لخصم 2 دولار وتخفيض السعر من 10$ إلى 8$، وكود',
+    subtitle3: 'لخصم 20 دولار من البطاقة البلاستيكية.',
+    virtualBadge: 'البطاقة الافتراضية (Virtual)',
+    virtualDiscount: 'خصم 2$',
+    virtualTitle: 'تخفيض السعر من 10$ إلى 8$',
+    virtualDesc: 'صالحة للشراء الفوري من علي إكسبرس (AliExpress)، إعلانات الفيسبوك وتيك توك، وتفعيل الباي بال (PayPal).',
+    virtualCopyLabel: 'انسخ الكود وأدخله عند طلب البطاقة:',
+    copyBtn: 'نسخ الكود',
+    copiedBtn: 'تم النسخ!',
+    virtualFeatures: [
+      'تخفيض فوري بنسبة 20%',
+      'تسليم وتفعيل فوري خلال ثوانٍ',
+      'كود شغال ومضمون 100%',
+    ],
+    physicalBadge: 'البطاقة البلاستيكية (Physical)',
+    physicalDiscount: 'خصم 20$',
+    physicalTitle: 'تخفيض ضخم بمقدار 20 دولار',
+    physicalDesc: 'بطاقة مصرفية حقيقية للشراء من نقاط البيع والسحب من الصرافات الآلية وتصل حتى باب منزلك في الجزائر.',
+    physicalCopyLabel: 'انسخ الكود وأدخله عند طلب البطاقة البلاستيكية:',
+    physicalFeatures: [
+      'تخفيض هائل بقيمة 20$',
+      'شحن وتوصيل للجزائر وجميع الدول',
+      'بطاقة فيزا دولية مقبولة عالمياً',
+    ],
+    guideTitle: 'طريقة استخدام كود برومو ريدوت باي في التطبيق',
+    guideSubtitle: 'خطوات بسيطة جداً لا تتجاوز دقيقة واحدة',
+    steps: [
+      {
+        title: 'افتح تطبيق RedotPay',
+        desc: 'حمّل التطبيق وسجّل حسابك ووثقه، ثم اضغط على زر طلب البطاقة (Card).',
+      },
+      {
+        title: 'أدخل كود البرومو',
+        descPrefix: 'في خانة Promo Code أدخل الكود',
+        descMiddle: 'للبطاقة الافتراضية أو',
+        descSuffix: 'للبلاستيكية.',
+      },
+      {
+        title: 'اضغط تطبيق ومبروك الخصم',
+        desc: 'اضغط Apply وسيتم خفض السعر مباشرة من 10$ إلى 8$ أو خصم 20$ على البلاستيكية.',
+      },
+    ],
+    whyTitle: 'لماذا بطاقة ريدوت باي هي الأفضل في الجزائر؟',
+    whySubtitle: 'حل مثالي ومريح لجميع مدفوعاتك الدولية',
+    benefits: [
+      { title: 'شراء من AliExpress', desc: 'مقبولة 100% بدون أي حظر أو رفض للطلبات.' },
+      { title: 'تمويل الإعلانات الممولة', desc: 'تدعم فيسبوك، إنستغرام، تيك توك وغوغل آدس.' },
+      { title: 'تفعيل الباي بال PayPal', desc: 'ترتبط بالباي بال الجزائري وتسحب وترسل بأمان.' },
+      { title: 'شحن الألعاب والاشتراكات', desc: 'Netflix، Spotify، ببجي، فري فاير و PlayStation.' },
+    ],
+    ctaTitle: 'تحتاج مساعدة في فتح أو شحن بطاقتك؟',
+    ctaDesc: 'فريق متجر Loktech جاهز لمساعدتك في فتح البطاقة، شحن رصيد USDT، أو دفع الاشتراكات بالدينار الجزائري وبطاقة الذهبية / CIB.',
+    ctaStoreBtn: 'تصفح خدمات ومنتجات المتجر',
+    ctaTelegramBtn: 'راسلنا على تلغرام',
+  },
+  en: {
+    breadcrumbHome: 'Home',
+    breadcrumbCurrent: 'RedotPay Promo Code',
+    badge: 'Exclusive RedotPay Discount Codes 2026',
+    titlePrefix: 'RedotPay Card Promo Code',
+    titleBrand: 'RedotPay',
+    subtitle1: 'Use the RedotPay virtual card promo code',
+    subtitle2: 'for a $2 discount reducing the price from $10 to $8, and code',
+    subtitle3: 'for $20 off the physical plastic card.',
+    virtualBadge: 'Virtual Card',
+    virtualDiscount: '$2 OFF',
+    virtualTitle: 'Reduce Price from $10 to $8',
+    virtualDesc: 'Valid for instant shopping on AliExpress, Facebook & TikTok Ads, and verifying PayPal.',
+    virtualCopyLabel: 'Copy the code and enter it when ordering your card:',
+    copyBtn: 'Copy Code',
+    copiedBtn: 'Copied!',
+    virtualFeatures: [
+      'Instant 20% discount applied immediately',
+      'Instant issuance & activation within seconds',
+      '100% verified and active promo code',
+    ],
+    physicalBadge: 'Physical Card',
+    physicalDiscount: '$20 OFF',
+    physicalTitle: 'Massive $20 Discount',
+    physicalDesc: 'A real physical Visa card for POS payments and ATM withdrawals delivered straight to your door.',
+    physicalCopyLabel: 'Copy the code and enter it when ordering the physical card:',
+    physicalFeatures: [
+      'Huge $20 direct discount',
+      'Worldwide shipping including Algeria',
+      'Global Visa card accepted everywhere',
+    ],
+    guideTitle: 'How to Use the RedotPay Promo Code in the App',
+    guideSubtitle: 'Simple steps that take less than a minute',
+    steps: [
+      {
+        title: 'Open the RedotPay App',
+        desc: 'Download the app, register & verify your account, then tap Order Card.',
+      },
+      {
+        title: 'Enter the Promo Code',
+        descPrefix: 'In the Promo Code field enter',
+        descMiddle: 'for the virtual card or',
+        descSuffix: 'for the physical card.',
+      },
+      {
+        title: 'Tap Apply & Enjoy the Discount',
+        desc: 'Tap Apply to instantly drop the price from $10 to $8 or get $20 off the physical card.',
+      },
+    ],
+    whyTitle: 'Why is RedotPay the Best Card in Algeria?',
+    whySubtitle: 'The ideal solution for all your international online payments',
+    benefits: [
+      { title: 'Shop on AliExpress', desc: '100% accepted with zero declines or blocks.' },
+      { title: 'Sponsor & Ad Campaigns', desc: 'Works seamlessly with Facebook, Instagram, TikTok & Google Ads.' },
+      { title: 'Activate PayPal', desc: 'Links easily to PayPal Algeria for smooth transactions.' },
+      { title: 'Games & Subscriptions', desc: 'Netflix, Spotify, PUBG, Free Fire, and PlayStation.' },
+    ],
+    ctaTitle: 'Need help opening or funding your card?',
+    ctaDesc: 'The Loktech team is ready to help you activate your card, top up USDT, or pay subscriptions in DZD via Edahabia / CIB.',
+    ctaStoreBtn: 'Browse Store Products',
+    ctaTelegramBtn: 'Message us on Telegram',
+  },
+  fr: {
+    breadcrumbHome: 'Accueil',
+    breadcrumbCurrent: 'Code Promo RedotPay',
+    badge: 'Codes Promo Exclusifs RedotPay 2026',
+    titlePrefix: 'Code Promo Carte',
+    titleBrand: 'RedotPay',
+    subtitle1: 'Utilisez le code promo carte virtuelle RedotPay',
+    subtitle2: 'pour 2 $ de réduction (de 10 $ à 8 $), et le code',
+    subtitle3: 'pour 20 $ de remise sur la carte physique.',
+    virtualBadge: 'Carte Virtuelle',
+    virtualDiscount: '-2 $',
+    virtualTitle: 'Réduction de 10 $ à 8 $',
+    virtualDesc: 'Idéale pour vos achats sur AliExpress, publicités Facebook & TikTok, et vérification PayPal.',
+    virtualCopyLabel: 'Copiez le code et saisissez-le lors de la commande :',
+    copyBtn: 'Copier le code',
+    copiedBtn: 'Copié !',
+    virtualFeatures: [
+      'Remise immédiate de 20 %',
+      'Activation et livraison en quelques secondes',
+      'Code promo officiel vérifié à 100 %',
+    ],
+    physicalBadge: 'Carte Physique',
+    physicalDiscount: '-20 $',
+    physicalTitle: 'Énorme réduction de 20 $',
+    physicalDesc: 'Véritable carte bancaire physique pour terminaux de paiement et retraits ATM livrée chez vous en Algérie.',
+    physicalCopyLabel: 'Copiez le code pour commander la carte physique :',
+    physicalFeatures: [
+      'Remise exceptionnelle de 20 $',
+      'Expédition vers l’Algérie et l’international',
+      'Carte Visa internationale acceptée partout',
+    ],
+    guideTitle: 'Comment utiliser le code promo dans l’application RedotPay',
+    guideSubtitle: 'Des étapes simples en moins d’une minute',
+    steps: [
+      {
+        title: 'Ouvrez l’application RedotPay',
+        desc: 'Téléchargez l’app, créez et vérifiez votre compte, puis appuyez sur Commander une carte.',
+      },
+      {
+        title: 'Saisissez le code promo',
+        descPrefix: 'Dans le champ Promo Code entrez',
+        descMiddle: 'pour la carte virtuelle ou',
+        descSuffix: 'pour la carte physique.',
+      },
+      {
+        title: 'Appuyez sur Apply et profitez',
+        desc: 'Appuyez sur Apply pour réduire instantanément le prix de 10 $ à 8 $ ou obtenir -20 $ sur la carte physique.',
+      },
+    ],
+    whyTitle: 'Pourquoi la carte RedotPay est la meilleure en Algérie ?',
+    whySubtitle: 'Une solution fiable et pratique pour tous vos paiements en ligne',
+    benefits: [
+      { title: 'Achats sur AliExpress', desc: 'Acceptée à 100 % sans aucun refus ni blocage.' },
+      { title: 'Publicités sponsorisées', desc: 'Compatible avec Facebook, Instagram, TikTok et Google Ads.' },
+      { title: 'Activation PayPal', desc: 'S’associe facilement à votre compte PayPal algérien.' },
+      { title: 'Jeux & Abonnements', desc: 'Netflix, Spotify, PUBG, Free Fire et PlayStation.' },
+    ],
+    ctaTitle: 'Besoin d’aide pour ouvrir ou recharger votre carte ?',
+    ctaDesc: 'L’équipe Loktech vous accompagne pour l’ouverture de votre carte, la recharge USDT ou vos abonnements en DZD via Edahabia / CIB.',
+    ctaStoreBtn: 'Parcourir la boutique',
+    ctaTelegramBtn: 'Contacter sur Telegram',
+  },
+};
+
 export default function RedotpayPromoClient() {
+  const { lang } = useTranslation();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  const c = CONTENT[lang] || CONTENT.ar;
+  const isRTL = lang === 'ar';
+  const BackArrow = isRTL ? ArrowRight : ArrowLeft;
 
   const copyToClipboard = (code: string) => {
     navigator.clipboard.writeText(code);
@@ -58,8 +252,18 @@ export default function RedotpayPromoClient() {
     ],
   };
 
+  const benefitIcons = [
+    { icon: Globe, colorClass: 'text-emerald-600 dark:text-emerald-400', bgClass: 'bg-emerald-500/10' },
+    { icon: Zap, colorClass: 'text-amber-600 dark:text-amber-400', bgClass: 'bg-amber-500/10' },
+    { icon: ShieldCheck, colorClass: 'text-sky-600 dark:text-sky-400', bgClass: 'bg-sky-500/10' },
+    { icon: Gift, colorClass: 'text-purple-600 dark:text-purple-400', bgClass: 'bg-purple-500/10' },
+  ];
+
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] py-10 px-4 sm:px-6 lg:px-8">
+    <div
+      className="min-h-screen bg-[var(--store-bg)] text-[var(--store-text)] py-10 px-4 sm:px-6 lg:px-8 transition-colors duration-200"
+      dir={isRTL ? 'rtl' : 'ltr'}
+    >
       {/* Schema.org Structured Data */}
       <script
         type="application/ld+json"
@@ -68,245 +272,257 @@ export default function RedotpayPromoClient() {
 
       <div className="max-w-4xl mx-auto space-y-12">
         {/* Breadcrumb & Navigation */}
-        <div className="flex items-center gap-2 text-xs text-[var(--admin-text-muted)] font-medium">
-          <Link href="/" className="hover:text-emerald-500 transition-colors flex items-center gap-1">
-            <span>الرئيسية</span>
+        <div className="flex items-center gap-2 text-xs text-[var(--store-text-muted)] font-semibold">
+          <Link
+            href="/"
+            className="hover:text-[var(--store-primary)] transition-colors flex items-center gap-1"
+          >
+            <BackArrow className="w-3.5 h-3.5" />
+            <span>{c.breadcrumbHome}</span>
           </Link>
           <span>/</span>
-          <span className="text-emerald-500 font-bold">كود برومو بطاقة ريدوت باي</span>
+          <span className="text-[var(--store-primary)] font-bold">{c.breadcrumbCurrent}</span>
         </div>
 
         {/* Hero Header */}
         <div className="text-center space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm font-bold shadow-xs">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 text-xs sm:text-sm font-bold shadow-xs">
             <Sparkles className="w-4 h-4" />
-            <span>أحدث أكواد خصم وتخفيض حصرية لسنة 2026</span>
+            <span>{c.badge}</span>
           </div>
 
-          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
-            كود برومو بطاقة ريدوت باي <span className="text-emerald-500">RedotPay</span>
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight text-[var(--store-text)]">
+            {c.titlePrefix}{' '}
+            <span className="text-emerald-600 dark:text-emerald-400">{c.titleBrand}</span>
           </h1>
 
-          <p className="text-sm sm:text-base text-[var(--admin-text-muted)] max-w-2xl mx-auto leading-relaxed">
-            استخدم كود برومو بطاقة ريدوت باي الافتراضية <strong className="text-emerald-500 font-black">LOKTECH</strong> لخصم 2 دولار وتخفيض السعر من 10$ إلى 8$، وكود <strong className="text-purple-500 font-black">LOKSTOR</strong> لخصم 20 دولار من البطاقة البلاستيكية.
+          <p className="text-sm sm:text-base text-[var(--store-text-muted)] max-w-2xl mx-auto leading-relaxed">
+            {c.subtitle1}{' '}
+            <strong className="text-emerald-600 dark:text-emerald-400 font-black font-mono">
+              LOKTECH
+            </strong>{' '}
+            {c.subtitle2}{' '}
+            <strong className="text-purple-600 dark:text-purple-400 font-black font-mono">
+              LOKSTOR
+            </strong>{' '}
+            {c.subtitle3}
           </p>
         </div>
 
         {/* Promo Codes Showcase Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Virtual Card Card */}
-          <div className="relative overflow-hidden rounded-3xl border-2 border-emerald-500/40 bg-gradient-to-b from-emerald-500/10 via-[var(--admin-card)] to-[var(--admin-card)] p-6 sm:p-8 space-y-6 shadow-lg">
-            <div className="flex items-center justify-between">
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500 text-white shadow-xs">
-                البطاقة الافتراضية (Virtual)
+          <div className="relative overflow-hidden rounded-3xl border-2 border-emerald-500/40 bg-[var(--store-card)] p-6 sm:p-8 space-y-6 shadow-md transition-colors">
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-emerald-500/10 to-transparent pointer-events-none" />
+
+            <div className="relative flex items-center justify-between gap-2">
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white shadow-xs">
+                {c.virtualBadge}
               </span>
-              <span className="text-2xl font-black text-emerald-500">خصم 2$</span>
+              <span className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                {c.virtualDiscount}
+              </span>
             </div>
 
-            <div className="space-y-2">
-              <h2 className="text-xl font-bold">تخفيض السعر من 10$ إلى 8$</h2>
-              <p className="text-xs text-[var(--admin-text-muted)] leading-relaxed">
-                صالحة للشراء الفوري من علي إكسبرس (AliExpress)، إعلانات الفيسبوك وتيك توك، وتفعيل الباي بال (PayPal).
+            <div className="relative space-y-2">
+              <h2 className="text-xl font-bold text-[var(--store-text)]">{c.virtualTitle}</h2>
+              <p className="text-xs sm:text-sm text-[var(--store-text-muted)] leading-relaxed">
+                {c.virtualDesc}
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[var(--background)] border border-[var(--admin-border)] space-y-2">
-              <span className="text-[11px] font-bold text-[var(--admin-text-muted)] block text-right">
-                انسخ الكود وأدخله عند طلب البطاقة:
+            <div className="relative p-4 rounded-2xl bg-[var(--store-hover)] border border-[var(--store-border)] space-y-2">
+              <span className="text-[11px] font-bold text-[var(--store-text-muted)] block">
+                {c.virtualCopyLabel}
               </span>
               <div className="flex items-center justify-between gap-3">
-                <span className="font-mono text-2xl font-black tracking-widest text-emerald-500 select-all">
+                <span className="font-mono text-2xl font-black tracking-widest text-emerald-600 dark:text-emerald-400 select-all">
                   LOKTECH
                 </span>
                 <button
                   type="button"
                   onClick={() => copyToClipboard('LOKTECH')}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs ${
+                  className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs shrink-0 ${
                     copiedCode === 'LOKTECH'
                       ? 'bg-emerald-600 text-white scale-105'
-                      : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white'
+                      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600 hover:text-white'
                   }`}
                 >
                   {copiedCode === 'LOKTECH' ? (
                     <>
                       <Check className="w-4 h-4" />
-                      <span>تم النسخ!</span>
+                      <span>{c.copiedBtn}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-4 h-4" />
-                      <span>نسخ الكود</span>
+                      <span>{c.copyBtn}</span>
                     </>
                   )}
                 </button>
               </div>
             </div>
 
-            <ul className="space-y-2 text-xs text-[var(--admin-text-muted)]">
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>تخفيض فوري بنسبة 20%</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>تسليم وتفعيل فوري خلال ثوانٍ</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>كود شغال ومضمون 100%</span>
-              </li>
+            <ul className="relative space-y-2 text-xs sm:text-sm text-[var(--store-text-muted)]">
+              {c.virtualFeatures.map((feat, i) => (
+                <li key={i} className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>{feat}</span>
+                </li>
+              ))}
             </ul>
           </div>
 
           {/* Physical Plastic Card Card */}
-          <div className="relative overflow-hidden rounded-3xl border-2 border-purple-500/40 bg-gradient-to-b from-purple-500/10 via-[var(--admin-card)] to-[var(--admin-card)] p-6 sm:p-8 space-y-6 shadow-lg">
-            <div className="flex items-center justify-between">
+          <div className="relative overflow-hidden rounded-3xl border-2 border-purple-500/40 bg-[var(--store-card)] p-6 sm:p-8 space-y-6 shadow-md transition-colors">
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-purple-500/10 to-transparent pointer-events-none" />
+
+            <div className="relative flex items-center justify-between gap-2">
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-600 text-white shadow-xs">
-                البطاقة البلاستيكية (Physical)
+                {c.physicalBadge}
               </span>
-              <span className="text-2xl font-black text-purple-500">خصم 20$</span>
+              <span className="text-xl sm:text-2xl font-black text-purple-600 dark:text-purple-400">
+                {c.physicalDiscount}
+              </span>
             </div>
 
-            <div className="space-y-2">
-              <h2 className="text-xl font-bold">تخفيض ضخم بمقدار 20 دولار</h2>
-              <p className="text-xs text-[var(--admin-text-muted)] leading-relaxed">
-                بطاقة مصرفية حقيقية للشراء من نقاط البيع والسحب من الصرافات الآلية وتصل حتى باب منزلك في الجزائر.
+            <div className="relative space-y-2">
+              <h2 className="text-xl font-bold text-[var(--store-text)]">{c.physicalTitle}</h2>
+              <p className="text-xs sm:text-sm text-[var(--store-text-muted)] leading-relaxed">
+                {c.physicalDesc}
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[var(--background)] border border-[var(--admin-border)] space-y-2">
-              <span className="text-[11px] font-bold text-[var(--admin-text-muted)] block text-right">
-                انسخ الكود وأدخله عند طلب البطاقة البلاستيكية:
+            <div className="relative p-4 rounded-2xl bg-[var(--store-hover)] border border-[var(--store-border)] space-y-2">
+              <span className="text-[11px] font-bold text-[var(--store-text-muted)] block">
+                {c.physicalCopyLabel}
               </span>
               <div className="flex items-center justify-between gap-3">
-                <span className="font-mono text-2xl font-black tracking-widest text-purple-500 select-all">
+                <span className="font-mono text-2xl font-black tracking-widest text-purple-600 dark:text-purple-400 select-all">
                   LOKSTOR
                 </span>
                 <button
                   type="button"
                   onClick={() => copyToClipboard('LOKSTOR')}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs ${
+                  className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs shrink-0 ${
                     copiedCode === 'LOKSTOR'
                       ? 'bg-purple-600 text-white scale-105'
-                      : 'bg-purple-500/15 text-purple-600 dark:text-purple-400 hover:bg-purple-500 hover:text-white'
+                      : 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30 hover:bg-purple-600 hover:text-white'
                   }`}
                 >
                   {copiedCode === 'LOKSTOR' ? (
                     <>
                       <Check className="w-4 h-4" />
-                      <span>تم النسخ!</span>
+                      <span>{c.copiedBtn}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-4 h-4" />
-                      <span>نسخ الكود</span>
+                      <span>{c.copyBtn}</span>
                     </>
                   )}
                 </button>
               </div>
             </div>
 
-            <ul className="space-y-2 text-xs text-[var(--admin-text-muted)]">
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-purple-500 shrink-0" />
-                <span>تخفيض هائل بقيمة 20$</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-purple-500 shrink-0" />
-                <span>شحن وتوصيل للجزائر وجميع الدول</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-purple-500 shrink-0" />
-                <span>بطاقة فيزا دولية مقبولة عالمياً</span>
-              </li>
+            <ul className="relative space-y-2 text-xs sm:text-sm text-[var(--store-text-muted)]">
+              {c.physicalFeatures.map((feat, i) => (
+                <li key={i} className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                  <span>{feat}</span>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
 
         {/* How to use Promo Code Guide */}
-        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
+        <div className="bg-[var(--store-card)] border border-[var(--store-border)] rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold shrink-0">
               <HelpCircle className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-bold">طريقة استخدام كود برومو ريدوت باي في التطبيق</h3>
-              <p className="text-xs text-[var(--admin-text-muted)]">خطوات بسيطة جداً لا تتجاوز دقيقة واحدة</p>
+              <h3 className="text-lg font-bold text-[var(--store-text)]">{c.guideTitle}</h3>
+              <p className="text-xs text-[var(--store-text-muted)]">{c.guideSubtitle}</p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-4 rounded-2xl bg-[var(--background)] border border-[var(--admin-border)] space-y-2">
-              <span className="w-7 h-7 rounded-full bg-emerald-500 text-white font-bold flex items-center justify-center text-xs">
+            <div className="p-4 rounded-2xl bg-[var(--store-hover)] border border-[var(--store-border)] space-y-2">
+              <span className="w-7 h-7 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-xs">
                 1
               </span>
-              <h4 className="font-bold text-sm">افتح تطبيق RedotPay</h4>
-              <p className="text-xs text-[var(--admin-text-muted)] leading-relaxed">
-                حمّل التطبيق وسجّل حسابك ووثقه، ثم اضغط على زر طلب البطاقة (Card).
+              <h4 className="font-bold text-sm text-[var(--store-text)]">{c.steps[0].title}</h4>
+              <p className="text-xs text-[var(--store-text-muted)] leading-relaxed">
+                {c.steps[0].desc}
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[var(--background)] border border-[var(--admin-border)] space-y-2">
-              <span className="w-7 h-7 rounded-full bg-emerald-500 text-white font-bold flex items-center justify-center text-xs">
+            <div className="p-4 rounded-2xl bg-[var(--store-hover)] border border-[var(--store-border)] space-y-2">
+              <span className="w-7 h-7 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-xs">
                 2
               </span>
-              <h4 className="font-bold text-sm">أدخل كود البرومو</h4>
-              <p className="text-xs text-[var(--admin-text-muted)] leading-relaxed">
-                في خانة Promo Code أدخل الكود <strong className="text-emerald-500 font-mono">LOKTECH</strong> للبطاقة الافتراضية أو <strong className="text-purple-500 font-mono">LOKSTOR</strong> للبلاستيكية.
+              <h4 className="font-bold text-sm text-[var(--store-text)]">{c.steps[1].title}</h4>
+              <p className="text-xs text-[var(--store-text-muted)] leading-relaxed">
+                {c.steps[1].descPrefix}{' '}
+                <strong className="text-emerald-600 dark:text-emerald-400 font-mono">
+                  LOKTECH
+                </strong>{' '}
+                {c.steps[1].descMiddle}{' '}
+                <strong className="text-purple-600 dark:text-purple-400 font-mono">
+                  LOKSTOR
+                </strong>{' '}
+                {c.steps[1].descSuffix}
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[var(--background)] border border-[var(--admin-border)] space-y-2">
-              <span className="w-7 h-7 rounded-full bg-emerald-500 text-white font-bold flex items-center justify-center text-xs">
+            <div className="p-4 rounded-2xl bg-[var(--store-hover)] border border-[var(--store-border)] space-y-2">
+              <span className="w-7 h-7 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-xs">
                 3
               </span>
-              <h4 className="font-bold text-sm">اضغط تطبيق ومبروك الخصم</h4>
-              <p className="text-xs text-[var(--admin-text-muted)] leading-relaxed">
-                اضغط Apply وسيتم خفض السعر مباشرة من 10$ إلى 8$ أو خصم 20$ على البلاستيكية.
+              <h4 className="font-bold text-sm text-[var(--store-text)]">{c.steps[2].title}</h4>
+              <p className="text-xs text-[var(--store-text-muted)] leading-relaxed">
+                {c.steps[2].desc}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Features of RedotPay in Algeria */}
+        {/* Features of RedotPay */}
         <div className="space-y-6">
           <div className="text-center space-y-1">
-            <h3 className="text-xl font-bold">لماذا بطاقة ريدوت باي هي الأفضل في الجزائر؟</h3>
-            <p className="text-xs text-[var(--admin-text-muted)]">حل مثالي ومريح لجميع مدفوعاتك الدولية</p>
+            <h3 className="text-xl font-bold text-[var(--store-text)]">{c.whyTitle}</h3>
+            <p className="text-xs sm:text-sm text-[var(--store-text-muted)]">{c.whySubtitle}</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl bg-[var(--admin-card)] border border-[var(--admin-border)] space-y-2">
-              <Globe className="w-5 h-5 text-emerald-500" />
-              <h4 className="font-bold text-sm">شراء من AliExpress</h4>
-              <p className="text-xs text-[var(--admin-text-muted)]">مقبولة 100% بدون أي حظر أو رفض للطلبات.</p>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-[var(--admin-card)] border border-[var(--admin-border)] space-y-2">
-              <Zap className="w-5 h-5 text-amber-500" />
-              <h4 className="font-bold text-sm">تمويل الإعلانات الممولة</h4>
-              <p className="text-xs text-[var(--admin-text-muted)]">تدعم فيسبوك، إنستغرام، تيك توك وغوغل آدس.</p>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-[var(--admin-card)] border border-[var(--admin-border)] space-y-2">
-              <ShieldCheck className="w-5 h-5 text-sky-500" />
-              <h4 className="font-bold text-sm">تفعيل الباي بال PayPal</h4>
-              <p className="text-xs text-[var(--admin-text-muted)]">ترتبط بالباي بال الجزائري وتسحب وترسل بأمان.</p>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-[var(--admin-card)] border border-[var(--admin-border)] space-y-2">
-              <Gift className="w-5 h-5 text-purple-500" />
-              <h4 className="font-bold text-sm">شحن الألعاب والاشتراكات</h4>
-              <p className="text-xs text-[var(--admin-text-muted)]">Netflix، Spotify، ببجي، فري فاير و PlayStation.</p>
-            </div>
+            {c.benefits.map((benefit, idx) => {
+              const IconMeta = benefitIcons[idx];
+              const Icon = IconMeta.icon;
+              return (
+                <div
+                  key={idx}
+                  className="p-5 rounded-2xl bg-[var(--store-card)] border border-[var(--store-border)] space-y-2.5 shadow-2xs hover:border-[var(--store-primary)]/40 transition-colors"
+                >
+                  <div className={`w-9 h-9 rounded-lg ${IconMeta.bgClass} ${IconMeta.colorClass} flex items-center justify-center`}>
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <h4 className="font-bold text-sm text-[var(--store-text)]">{benefit.title}</h4>
+                  <p className="text-xs text-[var(--store-text-muted)] leading-relaxed">
+                    {benefit.desc}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </div>
 
         {/* Need Help CTA */}
         <div className="rounded-3xl bg-gradient-to-r from-emerald-600 to-teal-700 p-8 text-white text-center space-y-4 shadow-xl">
-          <h3 className="text-xl sm:text-2xl font-black">تحتاج مساعدة في فتح أو شحن بطاقتك؟</h3>
-          <p className="text-xs sm:text-sm text-emerald-100 max-w-xl mx-auto leading-relaxed">
-            فريق متجر Loktech جاهز لمساعدتك في فتح البطاقة، شحن رصيد USDT، أو دفع الاشتراكات بالدينار الجزائري وبطاقة الذهبية / CIB.
+          <h3 className="text-xl sm:text-2xl font-black">{c.ctaTitle}</h3>
+          <p className="text-xs sm:text-sm text-emerald-50 max-w-xl mx-auto leading-relaxed">
+            {c.ctaDesc}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link
@@ -314,15 +530,15 @@ export default function RedotpayPromoClient() {
               className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-bold bg-white text-emerald-800 hover:bg-emerald-50 text-xs sm:text-sm shadow-md transition-all active:scale-95"
             >
               <ShoppingBag className="w-4 h-4" />
-              <span>تصفح خدمات ومنتجات المتجر</span>
+              <span>{c.ctaStoreBtn}</span>
             </Link>
             <a
               href="https://t.me/lokmanosky"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-bold bg-emerald-800/60 hover:bg-emerald-800 text-white border border-white/20 text-xs sm:text-sm transition-all active:scale-95"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-bold bg-emerald-800/60 hover:bg-emerald-800 text-white border border-white/25 text-xs sm:text-sm transition-all active:scale-95"
             >
-              <span>راسلنا على تلغرام</span>
+              <span>{c.ctaTelegramBtn}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
