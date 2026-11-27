@@ -6,19 +6,53 @@ const BASE_URL = 'https://www.loktech.store';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Static public pages
-  const staticRoutes = [
-    '',
-    '/about',
-    '/faq',
-    '/terms',
-    '/privacy',
-    '/shipping-returns',
-  ].map((route) => ({
-    url: `${BASE_URL}${route}`,
-    lastModified: new Date(),
-    changeFrequency: (route === '' ? 'daily' : 'monthly') as 'daily' | 'monthly',
-    priority: route === '' ? 1.0 : 0.7,
-  }));
+  const staticRoutes: MetadataRoute.Sitemap = [
+    {
+      url: `${BASE_URL}/`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 1.0,
+    },
+    {
+      url: `${BASE_URL}/redotpay-promo-code`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 1.0,
+    },
+    {
+      url: `${BASE_URL}/about`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly',
+      priority: 0.7,
+    },
+    {
+      url: `${BASE_URL}/faq`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly',
+      priority: 0.7,
+    },
+    {
+      url: `${BASE_URL}/terms`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly',
+      priority: 0.6,
+    },
+    {
+      url: `${BASE_URL}/privacy`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly',
+      priority: 0.6,
+    },
+    {
+      url: `${BASE_URL}/shipping-returns`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly',
+      priority: 0.6,
+    },
+  ];
+
+  // List of test or mock IDs to strictly exclude from indexing
+  const TEST_ID_PATTERNS = /^([0-9]{1,2}|prod-[0-9]+|test.*|mock.*|demo.*)$/i;
 
   // Fetch dynamic product pages from Firestore
   let productRoutes: MetadataRoute.Sitemap = [];
@@ -26,7 +60,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const snap = await getDocs(collection(db, 'products'));
     productRoutes = snap.docs
       .filter((d) => {
+        const id = d.id.trim();
         const data = d.data();
+
+        // Exclude test products or test IDs
+        if (TEST_ID_PATTERNS.test(id)) return false;
+        if (!data.name || data.name.toLowerCase().includes('تجريب') || data.name.toLowerCase().includes('test')) return false;
+
         return data.status !== 'draft' && data.status !== 'archived';
       })
       .map((d) => {
