@@ -18,6 +18,8 @@ import {
   ArrowRight,
 } from 'lucide-react';
 
+const REFERRAL_URL = 'https://url.hk/i/ar/7spve';
+
 const CONTENT = {
   ar: {
     breadcrumbHome: 'الرئيسية',
@@ -28,6 +30,11 @@ const CONTENT = {
     subtitle1: 'استخدم كود برومو بطاقة ريدوت باي الافتراضية',
     subtitle2: 'لخصم 2 دولار وتخفيض السعر من 10$ إلى 8$، وكود',
     subtitle3: 'لخصم 20 دولار من البطاقة البلاستيكية.',
+    bonusBadge: 'هدية ترحيبية مجانية 5$',
+    bonusTitle: 'سجّل في RedotPay واحصل على هدية 5 دولار!',
+    bonusDesc: 'افتح حسابك الجديد عبر رابط التسجيل الرسمي أدناه لتحصل فوراً على رصيد 5$ هدية، ثم استخدم كود الخصم عند طلب البطاقة.',
+    bonusBtn: 'التسجيل والحصول على هدية 5$',
+    step1LinkLabel: 'اضغط هنا للتسجيل وأخذ هدية 5$',
     virtualBadge: 'البطاقة الافتراضية (Virtual)',
     virtualDiscount: 'خصم 2$',
     virtualTitle: 'تخفيض السعر من 10$ إلى 8$',
@@ -90,6 +97,11 @@ const CONTENT = {
     subtitle1: 'Use the RedotPay virtual card promo code',
     subtitle2: 'for a $2 discount reducing the price from $10 to $8, and code',
     subtitle3: 'for $20 off the physical plastic card.',
+    bonusBadge: 'Free $5 Welcome Gift',
+    bonusTitle: 'Sign Up to RedotPay & Claim a $5 Bonus!',
+    bonusDesc: 'Create your new account via the official registration link below to receive a $5 welcome bonus immediately, then apply the promo code when ordering your card.',
+    bonusBtn: 'Sign Up & Get $5 Gift',
+    step1LinkLabel: 'Click here to register & claim $5 bonus',
     virtualBadge: 'Virtual Card',
     virtualDiscount: '$2 OFF',
     virtualTitle: 'Reduce Price from $10 to $8',
@@ -152,6 +164,11 @@ const CONTENT = {
     subtitle1: 'Utilisez le code promo carte virtuelle RedotPay',
     subtitle2: 'pour 2 $ de réduction (de 10 $ à 8 $), et le code',
     subtitle3: 'pour 20 $ de remise sur la carte physique.',
+    bonusBadge: 'Cadeau de bienvenue de 5 $',
+    bonusTitle: 'Inscrivez-vous sur RedotPay et recevez 5 $ offerts !',
+    bonusDesc: 'Ouvrez votre nouveau compte via le lien officiel ci-dessous pour recevoir immédiatement 5 $ de bonus, puis utilisez le code promo lors de la commande de la carte.',
+    bonusBtn: 'S’inscrire et obtenir 5 $',
+    step1LinkLabel: 'Cliquez ici pour vous inscrire et recevoir 5 $',
     virtualBadge: 'Carte Virtuelle',
     virtualDiscount: '-2 $',
     virtualTitle: 'Réduction de 10 $ à 8 $',
@@ -225,6 +242,14 @@ export default function RedotpayPromoClient() {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
     mainEntity: [
+      {
+        '@type': 'Question',
+        name: 'كيف أحصل على هدية 5 دولار عند التسجيل في ريدوت باي؟',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'سجّل حسابك الجديد في تطبيق RedotPay عبر رابط الإحالة الرسمي https://url.hk/i/ar/7spve لتحصل على هدية ترحيبية بقيمة 5 دولار.',
+        },
+      },
       {
         '@type': 'Question',
         name: 'ما هو كود برومو بطاقة ريدوت باي الافتراضية؟',
@@ -307,6 +332,36 @@ export default function RedotpayPromoClient() {
             </strong>{' '}
             {c.subtitle3}
           </p>
+        </div>
+
+        {/* $5 Welcome Bonus Referral Banner */}
+        <div className="relative overflow-hidden rounded-3xl border-2 border-amber-500/40 bg-[var(--store-card)] p-6 sm:p-7 shadow-md transition-colors">
+          <div className="absolute inset-0 bg-gradient-to-r from-amber-500/10 via-transparent to-emerald-500/10 pointer-events-none" />
+          <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                <Gift className="w-3.5 h-3.5" />
+                <span>{c.bonusBadge}</span>
+              </div>
+              <h2 className="text-lg sm:text-xl font-black text-[var(--store-text)]">
+                {c.bonusTitle}
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--store-text-muted)] max-w-xl leading-relaxed">
+                {c.bonusDesc}
+              </p>
+            </div>
+
+            <a
+              href={REFERRAL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs sm:text-sm shadow-lg transition-all active:scale-95 shrink-0"
+            >
+              <Gift className="w-4 h-4" />
+              <span>{c.bonusBtn}</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
 
         {/* Promo Codes Showcase Cards */}
@@ -457,6 +512,15 @@ export default function RedotpayPromoClient() {
               <p className="text-xs text-[var(--store-text-muted)] leading-relaxed">
                 {c.steps[0].desc}
               </p>
+              <a
+                href={REFERRAL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline pt-1"
+              >
+                <span>{c.step1LinkLabel}</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
             </div>
 
             <div className="p-4 rounded-2xl bg-[var(--store-hover)] border border-[var(--store-border)] space-y-2">

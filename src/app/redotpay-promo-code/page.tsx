@@ -2,13 +2,16 @@ import type { Metadata } from 'next';
 import RedotpayPromoClient from './RedotpayPromoClient';
 
 export const metadata: Metadata = {
-  title: 'كود برومو بطاقة ريدوت باي RedotPay: كود LOKTECH و LOKSTOR | خصم حتى 20$',
-  description: 'استخدم كود برومو بطاقة ريدوت باي الافتراضية LOKTECH لخصم 2 دولار وتخفيض السعر من 10$ إلى 8$، وكود LOKSTOR لخصم 20 دولار من البطاقة البلاستيكية. شرح التفعيل ومميزات الشراء في الجزائر.',
+  title: 'كود برومو بطاقة ريدوت باي RedotPay: كود LOKTECH و LOKSTOR + هدية 5$ عند التسجيل',
+  description: 'سجّل واحصل على هدية 5 دولار ترحيبية، واستخدم كود برومو بطاقة ريدوت باي الافتراضية LOKTECH لخصم 2 دولار وتخفيض السعر من 10$ إلى 8$، وكود LOKSTOR لخصم 20 دولار من البطاقة البلاستيكية.',
   keywords: [
     'كود برومو ريدوت باي',
     'كود خصم ريدوت باي',
     'كود برومو بطاقة ريدوت باي',
+    'هدية 5 دولار ريدوت باي',
+    'رابط احالة ريدوت باي',
     'Redotpay promo code',
+    'Redotpay 5$ bonus',
     'كود LOKTECH',
     'كود LOKSTOR',
     'بطاقة ريدوت باي في الجزائر',
@@ -20,8 +23,8 @@ export const metadata: Metadata = {
     canonical: 'https://www.loktech.store/redotpay-promo-code',
   },
   openGraph: {
-    title: 'أفضل كود برومو بطاقة ريدوت باي RedotPay لعام 2026: LOKTECH و LOKSTOR',
-    description: 'خصم 2$ على البطاقة الافتراضية بكود LOKTECH وخصم 20$ على البطاقة البلاستيكية بكود LOKSTOR. تسليم فوري وتفعيل آمن.',
+    title: 'كود برومو بطاقة ريدوت باي RedotPay لعام 2026: LOKTECH و LOKSTOR + هدية 5$',
+    description: 'هدية 5$ عند التسجيل + خصم 2$ على البطاقة الافتراضية بكود LOKTECH وخصم 20$ على البطاقة البلاستيكية بكود LOKSTOR.',
     url: 'https://www.loktech.store/redotpay-promo-code',
     siteName: 'Loktech',
     images: [
@@ -37,8 +40,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'كود برومو بطاقة ريدوت باي: كود LOKTECH لخصم 2$ وكود LOKSTOR لخصم 20$',
-    description: 'احصل على خصم فوري على بطاقات RedotPay الافتراضية والبلاستيكية في الجزائر.',
+    title: 'كود برومو ريدوت باي: هدية 5$ عند التسجيل + LOKTECH لخصم 2$ و LOKSTOR لخصم 20$',
+    description: 'سجّل واحصل على هدية 5$، مع خصم فوري على بطاقات RedotPay الافتراضية والبلاستيكية في الجزائر.',
     images: ['https://www.loktech.store/og-image.png'],
   },
 };
