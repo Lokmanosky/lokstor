@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Save, Upload, Image as ImageIcon, Loader2, Lock, User, Eye, EyeOff, CheckCircle2, XCircle, KeyRound, Bell, DollarSign, CreditCard, Wallet, Zap, ShieldCheck, Sparkles, RotateCw } from 'lucide-react';
+import { Save, Upload, Image as ImageIcon, Loader2, Lock, User, Eye, EyeOff, CheckCircle2, XCircle, KeyRound, Bell, DollarSign, CreditCard, Wallet, Zap, ShieldCheck, Sparkles, RotateCw, Wrench, ExternalLink, Link2 } from 'lucide-react';
 import { useStoreSettings, saveStoreSettings } from '@/lib/store-settings';
 import HeroPhrasesEditor from '@/components/admin/HeroPhrasesEditor';
 import { useAuth } from '@/lib/auth-context';
@@ -33,6 +33,10 @@ export default function SettingsPage() {
   const [redotpayAccountName, setRedotpayAccountName] = useState(currentSettings.redotpayAccountName || 'Lokmanosky');
   const [binanceUid, setBinanceUid] = useState(currentSettings.binanceUid || '427636242');
   const [binanceAddress, setBinanceAddress] = useState(currentSettings.binanceAddress || '0xf0782cc454c9f0b273a11aba636fac62f18b24dd');
+  const [maintenanceMode, setMaintenanceMode] = useState(Boolean(currentSettings.maintenanceMode));
+  const [maintenanceMessage, setMaintenanceMessage] = useState(currentSettings.maintenanceMessage || '');
+  const [maintenanceRedirectUrl, setMaintenanceRedirectUrl] = useState(currentSettings.maintenanceRedirectUrl || '');
+  const [maintenanceRedirectLabel, setMaintenanceRedirectLabel] = useState(currentSettings.maintenanceRedirectLabel || '');
   const [file, setFile] = useState<File | null>(null);
   const [storeLoading, setStoreLoading] = useState(false);
   const [storeMsg, setStoreMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -177,6 +181,18 @@ export default function SettingsPage() {
     if (currentSettings.binanceAddress !== undefined) {
       setBinanceAddress(currentSettings.binanceAddress);
     }
+    if (currentSettings.maintenanceMode !== undefined) {
+      setMaintenanceMode(Boolean(currentSettings.maintenanceMode));
+    }
+    if (currentSettings.maintenanceMessage !== undefined) {
+      setMaintenanceMessage(currentSettings.maintenanceMessage);
+    }
+    if (currentSettings.maintenanceRedirectUrl !== undefined) {
+      setMaintenanceRedirectUrl(currentSettings.maintenanceRedirectUrl);
+    }
+    if (currentSettings.maintenanceRedirectLabel !== undefined) {
+      setMaintenanceRedirectLabel(currentSettings.maintenanceRedirectLabel);
+    }
   }, [currentSettings]);
 
   useEffect(() => {
@@ -213,6 +229,10 @@ export default function SettingsPage() {
         redotpayAccountName: redotpayAccountName.trim(),
         binanceUid: binanceUid.trim(),
         binanceAddress: binanceAddress.trim(),
+        maintenanceMode: Boolean(maintenanceMode),
+        maintenanceMessage: maintenanceMessage.trim(),
+        maintenanceRedirectUrl: maintenanceRedirectUrl.trim(),
+        maintenanceRedirectLabel: maintenanceRedirectLabel.trim(),
       });
       setStoreMsg({ type: 'success', text: 'تم حفظ إعدادات المتجر بنجاح!' });
       await logAdminActivity({
@@ -744,6 +764,131 @@ export default function SettingsPage() {
                   <span>تنبيه: جميع بوابات الدفع معطلة حالياً! لن يتمكن الزبائن من اختيار أي طريقة دفع في صفحة الشراء.</span>
                 </div>
               )}
+            </div>
+
+            {/* Maintenance Mode Section */}
+            <div className={`p-4 sm:p-5 rounded-xl border space-y-4 transition-colors ${
+              maintenanceMode
+                ? 'bg-amber-500/10 border-amber-500/40'
+                : 'bg-[var(--admin-bg)] border-[var(--admin-border)]'
+            }`}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--admin-border)]/70 pb-3">
+                <div className="flex items-start gap-3">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                    maintenanceMode
+                      ? 'bg-amber-500/20 border-amber-500/40 text-amber-500'
+                      : 'bg-[var(--admin-card)] border-[var(--admin-border)] text-[var(--admin-text-muted)]'
+                  }`}>
+                    <Wrench className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-bold text-[var(--admin-text)]">
+                        إغلاق المتجر مؤقتاً للصيانة (Maintenance Mode)
+                      </h3>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                        maintenanceMode
+                          ? 'bg-amber-500/20 text-amber-500 border-amber-500/40'
+                          : 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+                      }`}>
+                        {maintenanceMode ? '🔒 المتجر مغلق للزوار' : '🟢 المتجر مفتوح'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--admin-text-muted)] mt-1">
+                      عند التفعيل تظهر شاشة "المتجر مغلق للصيانة" لجميع الزوار مع زر اختياري للتوجيه إلى رابط بديل، بينما تبقى لوحة التحكم (`/admin`) مفتوحة لك.
+                    </p>
+                  </div>
+                </div>
+
+                <label className="relative inline-flex items-center cursor-pointer shrink-0 self-start sm:self-center">
+                  <input
+                    type="checkbox"
+                    checked={maintenanceMode}
+                    onChange={(e) => setMaintenanceMode(e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-[var(--admin-border)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                </label>
+              </div>
+
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-[var(--admin-text)] block">
+                    رسالة الصيانة الظاهرة للزوار (اختياري):
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={maintenanceMessage}
+                    onChange={(e) => setMaintenanceMessage(e.target.value)}
+                    placeholder="نقوم حالياً بإجراء تحديثات وتحسينات على المتجر لتقديم تجربة أفضل. سنعود للعمل قريباً جداً!"
+                    className={`${inputCls} resize-none`}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <label className="text-xs font-bold text-[var(--admin-text)] flex items-center gap-1">
+                        <Link2 className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>رابط التوجيه البديل (اختياري):</span>
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMaintenanceRedirectUrl('https://t.me/Loktech');
+                            if (!maintenanceRedirectLabel) setMaintenanceRedirectLabel('تواصل معنا عبر تلغرام');
+                          }}
+                          className="text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--admin-card)] border border-[var(--admin-border)] text-sky-500 hover:border-sky-500/40 cursor-pointer"
+                        >
+                          💬 تلغرام
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMaintenanceRedirectUrl('/redotpay-promo-code');
+                            if (!maintenanceRedirectLabel) setMaintenanceRedirectLabel('كود خصم RedotPay');
+                          }}
+                          className="text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--admin-card)] border border-[var(--admin-border)] text-emerald-500 hover:border-emerald-500/40 cursor-pointer"
+                        >
+                          💳 RedotPay
+                        </button>
+                        {maintenanceRedirectUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setMaintenanceRedirectUrl('')}
+                            className="text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--admin-card)] border border-[var(--admin-border)] text-rose-500 cursor-pointer"
+                          >
+                            مسح
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={maintenanceRedirectUrl}
+                      onChange={(e) => setMaintenanceRedirectUrl(e.target.value)}
+                      placeholder="https://t.me/Loktech أو /redotpay-promo-code"
+                      className={`${inputCls} font-mono text-xs`}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-[var(--admin-text)] flex items-center gap-1">
+                      <ExternalLink className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>نص زر التوجيه (اختياري):</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={maintenanceRedirectLabel}
+                      onChange={(e) => setMaintenanceRedirectLabel(e.target.value)}
+                      placeholder="مثال: تواصل معنا عبر تلغرام"
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Force Hard Refresh & Cache Purge Section */}

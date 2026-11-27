@@ -2,7 +2,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 
 import Link from 'next/link';
-import { ShieldCheck, Lock, Sparkles, CreditCard, ShoppingCart, Search, Eye, EyeOff, X, UserPlus, LogOut, User, Globe, Moon, Sun, Settings, Menu, Bell, Smartphone, Download } from 'lucide-react';
+import { ShieldCheck, Lock, Sparkles, CreditCard, ShoppingCart, Search, Eye, EyeOff, X, UserPlus, LogOut, User, Globe, Moon, Sun, Settings, Menu, Bell, Smartphone, Download, Wrench, ExternalLink } from 'lucide-react';
 import { useStoreSettings, StoreSettingsProvider, DEFAULT_TICKER_ITEMS } from '@/lib/store-settings';
 import { ReactNode, useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth-context';
@@ -1172,8 +1172,142 @@ function ForcedRefreshWatcher() {
   return null;
 }
 
+function MaintenanceScreen() {
+  const s = useStoreSettings();
+  const { lang } = useTranslation();
+  const { isAdmin } = useAuth();
+  const isRTL = lang === 'ar';
+
+  const defaultTitle =
+    lang === 'ar'
+      ? 'المتجر مغلق مؤقتاً للصيانة'
+      : lang === 'fr'
+      ? 'Boutique temporairement fermée pour maintenance'
+      : 'Store Temporarily Closed for Maintenance';
+
+  const defaultMessage =
+    lang === 'ar'
+      ? 'نقوم حالياً بإجراء تحديثات وتحسينات على المتجر لتقديم تجربة أفضل. سنعود للعمل قريباً جداً!'
+      : lang === 'fr'
+      ? 'Nous effectuons actuellement des mises à jour pour améliorer votre expérience. Nous serons bientôt de retour !'
+      : 'We are currently performing updates to improve your experience. We will be back very soon!';
+
+  const redirectUrl = (s.maintenanceRedirectUrl || '').trim();
+  const isExternalRedirect = redirectUrl.startsWith('http://') || redirectUrl.startsWith('https://');
+  const redirectLabel =
+    (s.maintenanceRedirectLabel || '').trim() ||
+    (lang === 'ar'
+      ? 'الانتقال إلى الرابط البديل'
+      : lang === 'fr'
+      ? 'Accéder au lien alternatif'
+      : 'Visit Alternative Link');
+
+  const displayMsg = (s.maintenanceMessage || '').trim() || defaultMessage;
+
+  return (
+    <div
+      className="min-h-screen w-full bg-[var(--store-bg)] text-[var(--store-text)] flex flex-col items-center justify-center p-4 sm:p-6 transition-colors duration-200"
+      dir={isRTL ? 'rtl' : 'ltr'}
+    >
+      <div className="max-w-lg w-full bg-[var(--store-card)] border border-[var(--store-border)] rounded-3xl p-7 sm:p-10 text-center space-y-6 shadow-xl relative overflow-hidden">
+        <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500" />
+
+        {/* Store Logo & Brand */}
+        <div className="flex flex-col items-center gap-3">
+          <img
+            src={s.logoImageUrl || '/logo-round.png'}
+            alt={s.storeName || 'Lokstor'}
+            className="w-16 h-16 rounded-2xl object-contain border border-[var(--store-border)] shadow-sm bg-[var(--store-hover)] p-1.5"
+          />
+          <span className="font-black text-base tracking-wider uppercase text-[var(--store-text)]">
+            {s.storeName || 'LOKSTOR'}
+          </span>
+        </div>
+
+        {/* Maintenance Badge & Icon */}
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-inner">
+            <Wrench className="w-7 h-7 animate-pulse" />
+          </div>
+          <h1 className="text-xl sm:text-2xl font-black text-[var(--store-text)] leading-snug">
+            {defaultTitle}
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--store-text-muted)] leading-relaxed max-w-md mx-auto whitespace-pre-line">
+            {displayMsg}
+          </p>
+        </div>
+
+        {/* Optional Redirect Link Button */}
+        {redirectUrl && (
+          <div className="pt-2">
+            {isExternalRedirect ? (
+              <a
+                href={redirectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm shadow-lg transition-all active:scale-95"
+              >
+                <span>{redirectLabel}</span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            ) : (
+              <Link
+                href={redirectUrl}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm shadow-lg transition-all active:scale-95"
+              >
+                <span>{redirectLabel}</span>
+                <ExternalLink className="w-4 h-4" />
+              </Link>
+            )}
+          </div>
+        )}
+
+        {/* Quick Telegram fallback if no redirect is set, or subtle admin link if logged in as admin */}
+        {isAdmin && (
+          <div className="pt-4 border-t border-[var(--store-border)]">
+            <Link
+              href="/admin/settings"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span>
+                {lang === 'ar'
+                  ? 'أنت مسجل كمدير — الانتقال إلى لوحة التحكم لفتح المتجر'
+                  : 'Logged in as Admin — Go to Admin Settings'}
+              </span>
+            </Link>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StoreShell({ children, isAdminRoute, pathname }: { children: ReactNode; isAdminRoute: boolean; pathname: string }) {
+  const s = useStoreSettings();
+  const redirectPath = (s.maintenanceRedirectUrl || '').trim();
+  const isRedirectTarget =
+    redirectPath.startsWith('/') && pathname === redirectPath.split('?')[0];
+
+  if (!isAdminRoute && s.maintenanceMode === true && !isRedirectTarget) {
+    return <MaintenanceScreen />;
+  }
+
+  return (
+    <>
+      {!isAdminRoute && <PullToRefresh />}
+      {!isAdminRoute && <NavBar />}
+      <main className={!isAdminRoute ? "flex-grow pb-20 md:pb-0" : "flex-grow w-full"}>{children}</main>
+      {!isAdminRoute && <Footer />}
+      {!isAdminRoute && <TelegramFloat />}
+      {!isAdminRoute && <MobileBottomNav />}
+      {!isAdminRoute && <PwaInstallPrompt />}
+    </>
+  );
+}
+
 export function ClientLayout({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || '/';
 
   useEffect(() => {
     // --- FIX: Use sessionStorage to ensure we count ONCE per browser tab/session
@@ -1230,13 +1364,9 @@ export function ClientLayout({ children }: { children: ReactNode }) {
   return (
     <StoreSettingsProvider>
       <ForcedRefreshWatcher />
-      {!isAdmin && <PullToRefresh />}
-      {!isAdmin && <NavBar />}
-      <main className={!isAdmin ? "flex-grow pb-20 md:pb-0" : "flex-grow w-full"}>{children}</main>
-      {!isAdmin && <Footer />}
-      {!isAdmin && <TelegramFloat />}
-      {!isAdmin && <MobileBottomNav />}
-      {!isAdmin && <PwaInstallPrompt />}
+      <StoreShell isAdminRoute={Boolean(isAdmin)} pathname={pathname}>
+        {children}
+      </StoreShell>
     </StoreSettingsProvider>
   );
 }

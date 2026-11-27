@@ -65,6 +65,10 @@ export interface StoreSettings {
   binanceAddress?: string;
   forceRefreshTimestamp?: number;
   lastForcedRefreshBy?: string;
+  maintenanceMode?: boolean;
+  maintenanceMessage?: string;
+  maintenanceRedirectUrl?: string;
+  maintenanceRedirectLabel?: string;
   isLoaded?: boolean;
 }
 
@@ -99,6 +103,10 @@ const defaultSettings: StoreSettings = {
   redotpayAccountName: 'Lokmanosky',
   binanceUid: '427636242',
   binanceAddress: '0xf0782cc454c9f0b273a11aba636fac62f18b24dd',
+  maintenanceMode: false,
+  maintenanceMessage: '',
+  maintenanceRedirectUrl: '',
+  maintenanceRedirectLabel: '',
 };
 
 const StoreSettingsContext = createContext<StoreSettings>(defaultSettings);
@@ -168,6 +176,10 @@ export function StoreSettingsProvider({ children }: { children: ReactNode }) {
           binanceAddress: combined.binanceAddress || '0xf0782cc454c9f0b273a11aba636fac62f18b24dd',
           forceRefreshTimestamp: combined.forceRefreshTimestamp,
           lastForcedRefreshBy: combined.lastForcedRefreshBy,
+          maintenanceMode: Boolean(combined.maintenanceMode),
+          maintenanceMessage: combined.maintenanceMessage || '',
+          maintenanceRedirectUrl: combined.maintenanceRedirectUrl || '',
+          maintenanceRedirectLabel: combined.maintenanceRedirectLabel || '',
           isLoaded: true,
         };
 
@@ -183,6 +195,10 @@ export function StoreSettingsProvider({ children }: { children: ReactNode }) {
             paymentGateways: updatedSettings.paymentGateways,
             dollarRate: updatedSettings.dollarRate,
             forceRefreshTimestamp: updatedSettings.forceRefreshTimestamp,
+            maintenanceMode: updatedSettings.maintenanceMode,
+            maintenanceMessage: updatedSettings.maintenanceMessage,
+            maintenanceRedirectUrl: updatedSettings.maintenanceRedirectUrl,
+            maintenanceRedirectLabel: updatedSettings.maintenanceRedirectLabel,
           }));
         } catch {}
       }
