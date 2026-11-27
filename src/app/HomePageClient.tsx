@@ -8,7 +8,7 @@ import { collection, getDocs, onSnapshot, query, orderBy, doc, setDoc, addDoc } 
 import { useTranslation } from '@/lib/i18n-context';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
-import { useStoreSettings } from '@/lib/store-settings';
+import { useStoreSettings, DEFAULT_HERO_PHRASES } from '@/lib/store-settings';
 
 import { Suspense } from 'react';
 import { TopTicker } from './client-layout';
@@ -509,6 +509,21 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
   const heroFeature1 = heroPhrases?.feature1 || t('feat.secure');
   const heroFeature2 = heroPhrases?.feature2 || t('feat.support');
 
+  const promoEnabled = heroPhrases?.promoBannerEnabled !== false;
+  const promoIcon = heroPhrases?.promoBannerIcon ?? DEFAULT_HERO_PHRASES.promoBannerIcon ?? '💳';
+  const promoHref = (heroPhrases?.promoBannerHref || DEFAULT_HERO_PHRASES.promoBannerHref || '/redotpay-promo-code').trim();
+  const defaultPromoText =
+    lang === 'ar'
+      ? (DEFAULT_HERO_PHRASES.promoBannerText || 'كود خصم RedotPay (خصم 2$ - 20$ + هدية 5$)')
+      : lang === 'fr'
+      ? 'Code Promo RedotPay (-2$ / -20$ + 5$)'
+      : 'RedotPay Promo Code ($2 - $20 OFF + $5)';
+  const customPromoText = (heroPhrases?.promoBannerText || '').trim();
+  const promoText =
+    lang === 'ar'
+      ? (customPromoText || defaultPromoText)
+      : (customPromoText && customPromoText !== DEFAULT_HERO_PHRASES.promoBannerText ? customPromoText : defaultPromoText);
+
   const renderHeroTitle1 = (text: string, isLightMode = false) => {
     const parts = (text || '').trim().split(' ');
     if (parts.length > 1) {
@@ -724,21 +739,17 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
             </div>
 
             {/* Dedicated RedotPay Promo Banner Button (Visible on Mobile & Desktop) */}
-            <div className="pt-1 flex justify-center pointer-events-auto">
-              <Link
-                href="/redotpay-promo-code"
-                className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-200 backdrop-blur-md text-xs sm:text-sm font-bold shadow-md transition-all active:scale-95"
-              >
-                <span>💳</span>
-                <span>
-                  {lang === 'ar'
-                    ? 'كود خصم RedotPay (خصم 2$ - 20$ + هدية 5$)'
-                    : lang === 'fr'
-                    ? 'Code Promo RedotPay (-2$ / -20$ + 5$)'
-                    : 'RedotPay Promo Code ($2 - $20 OFF + $5)'}
-                </span>
-              </Link>
-            </div>
+            {promoEnabled && promoText && (
+              <div className="pt-1 flex justify-center pointer-events-auto">
+                <Link
+                  href={promoHref}
+                  className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-200 backdrop-blur-md text-xs sm:text-sm font-bold shadow-md transition-all active:scale-95"
+                >
+                  {promoIcon ? <span>{promoIcon}</span> : null}
+                  <span>{promoText}</span>
+                </Link>
+              </div>
+            )}
           </div>
         </BannersCarousel>
       ) : (
@@ -774,21 +785,17 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
             </div>
 
             {/* Dedicated RedotPay Promo Banner Button */}
-            <div className="pt-1 flex justify-center">
-              <Link
-                href="/redotpay-promo-code"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95"
-              >
-                <span>💳</span>
-                <span>
-                  {lang === 'ar'
-                    ? 'كود خصم RedotPay (خصم 2$ - 20$ + هدية 5$)'
-                    : lang === 'fr'
-                    ? 'Code Promo RedotPay (-2$ / -20$ + 5$)'
-                    : 'RedotPay Promo Code ($2 - $20 OFF + $5)'}
-                </span>
-              </Link>
-            </div>
+            {promoEnabled && promoText && (
+              <div className="pt-1 flex justify-center">
+                <Link
+                  href={promoHref}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95"
+                >
+                  {promoIcon ? <span>{promoIcon}</span> : null}
+                  <span>{promoText}</span>
+                </Link>
+              </div>
+            )}
           </div>
         </section>
       )}

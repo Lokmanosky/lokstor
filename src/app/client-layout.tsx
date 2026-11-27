@@ -438,13 +438,15 @@ function NavBar() {
             <Link href="/?tab=digital" onClick={() => handleNavCategory('digital')} className="hover:text-neutral-100 transition-colors">{t('nav.digital')}</Link>
             <Link href="/?tab=subscription" onClick={() => handleNavCategory('subscription')} className="hover:text-neutral-100 transition-colors">{t('nav.subs')}</Link>
             <Link href="/?tab=games" onClick={() => handleNavCategory('games')} className="hover:text-neutral-100 transition-colors">{t('nav.games')}</Link>
-            <Link
-              href="/redotpay-promo-code"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white text-xs font-bold transition-all whitespace-nowrap"
-            >
-              <span>💳</span>
-              <span>{lang === 'ar' ? 'كود RedotPay' : lang === 'fr' ? 'Code RedotPay' : 'RedotPay Code'}</span>
-            </Link>
+            {s.heroPhrases?.promoBannerEnabled !== false && (
+              <Link
+                href={s.heroPhrases?.promoBannerHref || '/redotpay-promo-code'}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white text-xs font-bold transition-all whitespace-nowrap"
+              >
+                {(s.heroPhrases?.promoBannerIcon ?? '💳') ? <span>{s.heroPhrases?.promoBannerIcon ?? '💳'}</span> : null}
+                <span>{lang === 'ar' ? 'كود RedotPay' : lang === 'fr' ? 'Code RedotPay' : 'RedotPay Code'}</span>
+              </Link>
+            )}
           </nav>
         </div>
 
@@ -794,17 +796,19 @@ function NavBar() {
                   <span className="text-xs text-[var(--store-text-muted)] opacity-60">←</span>
                 </Link>
 
-                <Link
-                  href="/redotpay-promo-code"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-between px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/15 text-sm sm:text-base font-bold text-emerald-600 dark:text-emerald-400 transition-all active:scale-[0.98] cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span>💳</span>
-                    <span>{lang === 'ar' ? 'كود برومو RedotPay (خصم 2$ - 20$)' : lang === 'fr' ? 'Code Promo RedotPay (-2$ / -20$)' : 'RedotPay Promo Code ($2 - $20 OFF)'}</span>
-                  </div>
-                  <span className="text-xs opacity-70">←</span>
-                </Link>
+                {s.heroPhrases?.promoBannerEnabled !== false && (
+                  <Link
+                    href={s.heroPhrases?.promoBannerHref || '/redotpay-promo-code'}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-between px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/15 text-sm sm:text-base font-bold text-emerald-600 dark:text-emerald-400 transition-all active:scale-[0.98] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      {(s.heroPhrases?.promoBannerIcon ?? '💳') ? <span>{s.heroPhrases?.promoBannerIcon ?? '💳'}</span> : null}
+                      <span>{lang === 'ar' ? 'كود برومو RedotPay (خصم 2$ - 20$)' : lang === 'fr' ? 'Code Promo RedotPay (-2$ / -20$)' : 'RedotPay Promo Code ($2 - $20 OFF)'}</span>
+                    </div>
+                    <span className="text-xs opacity-70">←</span>
+                  </Link>
+                )}
               </nav>
             </div>
 

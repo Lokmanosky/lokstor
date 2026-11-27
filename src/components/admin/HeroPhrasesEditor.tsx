@@ -5,8 +5,10 @@ import { useStoreSettings, saveStoreSettings, DEFAULT_HERO_PHRASES, HeroPhrasesC
 import { logAdminActivity } from '@/lib/admin-logger';
 import { 
   Sparkles, Type, AlignLeft, ShieldCheck, Headphones, 
-  Save, RotateCcw, Check, AlertCircle, Loader2, Eye
+  Save, RotateCcw, Check, AlertCircle, Loader2, Eye, CreditCard, Link2
 } from 'lucide-react';
+
+const PROMO_QUICK_EMOJIS = ['💳', '🎁', '🔥', '✨', '⚡', '🚀', '💎', '🏷️'];
 
 interface Props {
   compact?: boolean;
@@ -22,6 +24,10 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
     description: currentSettings.heroPhrases?.description || DEFAULT_HERO_PHRASES.description,
     feature1: currentSettings.heroPhrases?.feature1 || DEFAULT_HERO_PHRASES.feature1,
     feature2: currentSettings.heroPhrases?.feature2 || DEFAULT_HERO_PHRASES.feature2,
+    promoBannerEnabled: currentSettings.heroPhrases?.promoBannerEnabled !== false,
+    promoBannerIcon: currentSettings.heroPhrases?.promoBannerIcon ?? DEFAULT_HERO_PHRASES.promoBannerIcon,
+    promoBannerText: currentSettings.heroPhrases?.promoBannerText || DEFAULT_HERO_PHRASES.promoBannerText,
+    promoBannerHref: currentSettings.heroPhrases?.promoBannerHref || DEFAULT_HERO_PHRASES.promoBannerHref,
   }));
 
   const [saving, setSaving] = useState(false);
@@ -36,6 +42,10 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
         description: currentSettings.heroPhrases.description || DEFAULT_HERO_PHRASES.description,
         feature1: currentSettings.heroPhrases.feature1 || DEFAULT_HERO_PHRASES.feature1,
         feature2: currentSettings.heroPhrases.feature2 || DEFAULT_HERO_PHRASES.feature2,
+        promoBannerEnabled: currentSettings.heroPhrases.promoBannerEnabled !== false,
+        promoBannerIcon: currentSettings.heroPhrases.promoBannerIcon ?? DEFAULT_HERO_PHRASES.promoBannerIcon,
+        promoBannerText: currentSettings.heroPhrases.promoBannerText || DEFAULT_HERO_PHRASES.promoBannerText,
+        promoBannerHref: currentSettings.heroPhrases.promoBannerHref || DEFAULT_HERO_PHRASES.promoBannerHref,
       });
     }
   }, [currentSettings.heroPhrases]);
@@ -57,6 +67,10 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
           description: (phrases.description || '').trim(),
           feature1: (phrases.feature1 || '').trim(),
           feature2: (phrases.feature2 || '').trim(),
+          promoBannerEnabled: phrases.promoBannerEnabled !== false,
+          promoBannerIcon: (phrases.promoBannerIcon ?? '💳').trim(),
+          promoBannerText: (phrases.promoBannerText || '').trim(),
+          promoBannerHref: (phrases.promoBannerHref || '/redotpay-promo-code').trim(),
         }
       });
 
@@ -257,6 +271,99 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
             />
           </div>
         </div>
+
+        {/* 7. RedotPay Promo Banner Button Controls */}
+        <div className="p-4 rounded-2xl bg-[var(--admin-bg)] border border-emerald-500/25 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--admin-border)] pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+                <CreditCard className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-xs sm:text-sm font-bold text-[var(--admin-text)]">
+                  7. زر وأيقونة كود خصم RedotPay (يظهر في الأعلى تحت الدعم الفني)
+                </h3>
+                <p className="text-[11px] text-[var(--admin-text-muted)]">
+                  تحكّم بإظهار أو إخفاء الزر وتعديل الأيقونة والنص والرابط من هنا مباشرة
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPhrases(p => ({ ...p, promoBannerEnabled: !(p.promoBannerEnabled !== false) }))}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${
+                phrases.promoBannerEnabled !== false
+                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/40'
+                  : 'bg-[var(--admin-card)] text-[var(--admin-text-muted)] border-[var(--admin-border)]'
+              }`}
+            >
+              {phrases.promoBannerEnabled !== false ? '✅ الزر مفعّل وظاهر' : '⏸️ الزر مخفي حالياً'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+            <div className="sm:col-span-3 space-y-1.5">
+              <label className="text-xs font-bold text-[var(--admin-text)] block">
+                الأيقونة / الإيموجي:
+              </label>
+              <input
+                type="text"
+                maxLength={6}
+                value={phrases.promoBannerIcon ?? '💳'}
+                onChange={(e) => setPhrases(p => ({ ...p, promoBannerIcon: e.target.value }))}
+                placeholder="💳"
+                className={`${inputCls} text-center text-lg font-bold`}
+              />
+            </div>
+
+            <div className="sm:col-span-5 space-y-1.5">
+              <label className="text-xs font-bold text-[var(--admin-text)] block">
+                نص الزر الظاهر للزوار:
+              </label>
+              <input
+                type="text"
+                value={phrases.promoBannerText || ''}
+                onChange={(e) => setPhrases(p => ({ ...p, promoBannerText: e.target.value }))}
+                placeholder="كود خصم RedotPay (خصم 2$ - 20$ + هدية 5$)"
+                className={inputCls}
+              />
+            </div>
+
+            <div className="sm:col-span-4 space-y-1.5">
+              <label className="text-xs font-bold text-[var(--admin-text)] flex items-center gap-1">
+                <Link2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>رابط الانتقال:</span>
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={phrases.promoBannerHref || ''}
+                onChange={(e) => setPhrases(p => ({ ...p, promoBannerHref: e.target.value }))}
+                placeholder="/redotpay-promo-code"
+                className={`${inputCls} font-mono text-xs`}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] text-[var(--admin-text-muted)] font-medium pl-1">أيقونات سريعة:</span>
+            {PROMO_QUICK_EMOJIS.map(emoji => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => setPhrases(p => ({ ...p, promoBannerIcon: emoji }))}
+                className={`w-7 h-7 flex items-center justify-center rounded-lg text-sm border transition-all cursor-pointer ${
+                  phrases.promoBannerIcon === emoji
+                    ? 'bg-emerald-500/20 border-emerald-500/50 scale-110 shadow-xs'
+                    : 'bg-[var(--admin-card)] border-[var(--admin-border)] hover:bg-[var(--admin-hover)]'
+                }`}
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        </div>
       </form>
 
       {/* ── Live Preview Card ── */}
@@ -303,6 +410,16 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
               <span>{phrases.feature2 || 'دعم فني متواصل 24/7'}</span>
             </div>
           </div>
+
+          {/* Promo Banner Button Preview */}
+          {phrases.promoBannerEnabled !== false && (
+            <div className="pt-1 flex justify-center">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-bold shadow-md">
+                {phrases.promoBannerIcon ? <span>{phrases.promoBannerIcon}</span> : null}
+                <span>{phrases.promoBannerText || 'كود خصم RedotPay (خصم 2$ - 20$ + هدية 5$)'}</span>
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

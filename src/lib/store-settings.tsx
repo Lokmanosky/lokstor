@@ -25,6 +25,10 @@ export interface HeroPhrasesConfig {
   description?: string;
   feature1?: string;
   feature2?: string;
+  promoBannerEnabled?: boolean;
+  promoBannerIcon?: string;
+  promoBannerText?: string;
+  promoBannerHref?: string;
 }
 
 export const DEFAULT_HERO_PHRASES: HeroPhrasesConfig = {
@@ -34,6 +38,10 @@ export const DEFAULT_HERO_PHRASES: HeroPhrasesConfig = {
   description: 'كتب، قوالب جاهزة، واشتراكات مدفوعة مع تسليم فوري وتلقائي مباشرة بعد الدفع.',
   feature1: 'بوابات دفع رسمية جزائرية',
   feature2: 'دعم فني متواصل 24/7',
+  promoBannerEnabled: true,
+  promoBannerIcon: '💳',
+  promoBannerText: 'كود خصم RedotPay (خصم 2$ - 20$ + هدية 5$)',
+  promoBannerHref: '/redotpay-promo-code',
 };
 
 export interface StoreSettings {
