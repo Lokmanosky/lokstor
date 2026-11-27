@@ -597,7 +597,7 @@ export default function RedotpayPromoClient() {
               <span>{c.ctaStoreBtn}</span>
             </Link>
             <a
-              href="https://t.me/lokmanosky"
+              href="https://t.me/Loktech"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-bold bg-emerald-800/60 hover:bg-emerald-800 text-white border border-white/25 text-xs sm:text-sm transition-all active:scale-95"
