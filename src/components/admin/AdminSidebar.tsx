@@ -7,7 +7,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
-  LayoutDashboard, ShoppingCart, Package,
+  LayoutDashboard, ShoppingCart, Package, BarChart3,
   Settings, ChevronLeft, AlertTriangle, Boxes,
   Sun, Moon, Store, FolderOpen, Star, Megaphone, Tag, History, Loader2
 } from 'lucide-react';
@@ -78,6 +78,7 @@ export default function AdminSidebar({ open, setOpen, isMobile }: Props) {
 
   const navItems = [
     { href: '/admin', label: t('nav.adminDashboard'), icon: LayoutDashboard },
+    { href: '/admin/analytics', label: lang === 'ar' ? 'الإحصائيات' : lang === 'fr' ? 'Statistiques' : 'Analytics', icon: BarChart3 },
     { href: '/admin/orders', label: t('nav.adminOrders'), icon: ShoppingCart, badge: pendingCount },
     { href: '/admin/abandoned', label: t('nav.adminAbandoned'), icon: AlertTriangle },
     { href: '/admin/products', label: t('nav.adminProducts'), icon: Package },
