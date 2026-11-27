@@ -693,7 +693,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
       {/* 1. Hero Section / Banners */}
       {banners.length > 0 ? (
         <BannersCarousel banners={banners}>
-          <div className="max-w-4xl mx-auto text-center space-y-3 sm:space-y-4 pointer-events-none drop-shadow-lg scale-90 sm:scale-100">
+          <div className="max-w-4xl mx-auto text-center space-y-2.5 sm:space-y-2.5 md:space-y-3.5 pointer-events-none drop-shadow-lg scale-90 sm:scale-100">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/20 text-xs font-medium text-white/90 bg-black/40 backdrop-blur-md shadow-sm">
               <span>{heroBadge}</span>
             </div>
@@ -721,6 +721,23 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                 <Headphones className="w-4 h-4 sm:w-5 sm:h-5" />
                 <span>{heroFeature2}</span>
               </div>
+            </div>
+
+            {/* Dedicated RedotPay Promo Banner Button (Visible on Mobile & Desktop) */}
+            <div className="pt-1 flex justify-center pointer-events-auto">
+              <Link
+                href="/redotpay-promo-code"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-200 backdrop-blur-md text-xs sm:text-sm font-bold shadow-md transition-all active:scale-95"
+              >
+                <span>💳</span>
+                <span>
+                  {lang === 'ar'
+                    ? 'كود خصم RedotPay (خصم 2$ - 20$ + هدية 5$)'
+                    : lang === 'fr'
+                    ? 'Code Promo RedotPay (-2$ / -20$ + 5$)'
+                    : 'RedotPay Promo Code ($2 - $20 OFF + $5)'}
+                </span>
+              </Link>
             </div>
           </div>
         </BannersCarousel>
@@ -754,6 +771,23 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                 <Headphones className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>{heroFeature2}</span>
               </div>
+            </div>
+
+            {/* Dedicated RedotPay Promo Banner Button */}
+            <div className="pt-1 flex justify-center">
+              <Link
+                href="/redotpay-promo-code"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95"
+              >
+                <span>💳</span>
+                <span>
+                  {lang === 'ar'
+                    ? 'كود خصم RedotPay (خصم 2$ - 20$ + هدية 5$)'
+                    : lang === 'fr'
+                    ? 'Code Promo RedotPay (-2$ / -20$ + 5$)'
+                    : 'RedotPay Promo Code ($2 - $20 OFF + $5)'}
+                </span>
+              </Link>
             </div>
           </div>
         </section>
