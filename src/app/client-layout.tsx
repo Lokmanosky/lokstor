@@ -58,10 +58,25 @@ export function TopTicker() {
     .map((item, originalIndex) => {
       const colorKey = item?.color || defaultColors[originalIndex % defaultColors.length];
       const colorClass = COLOR_MAP[colorKey] || COLOR_MAP.amber;
+      const text = item?.text || '';
+      const explicitHref = (item?.href || '').trim();
+      const lowerText = text.toLowerCase();
+      // Auto-link RedotPay / Visa card ticker phrases to /redotpay-promo-code unless custom link is set
+      const autoHref =
+        explicitHref ||
+        (lowerText.includes('redotpay') ||
+        lowerText.includes('ريدوت') ||
+        lowerText.includes('loktech') ||
+        lowerText.includes('lokstor') ||
+        lowerText.includes('بطاقة فيزا') ||
+        lowerText.includes('بطاقة')
+          ? '/redotpay-promo-code'
+          : '');
       return {
         icon: item?.icon ? <span className="text-amber-500 text-sm leading-none drop-shadow-sm">{item.icon}</span> : null,
-        text: item?.text || '',
-        colorClass
+        text,
+        colorClass,
+        href: autoHref,
       };
     })
     .filter(item => item.text.trim().length > 0);
@@ -77,6 +92,47 @@ export function TopTicker() {
   const speed = Math.max(8, Math.min(60, Number(s.tickerSpeed) || 25));
   // In Arabic, reverse direction so it flows naturally for RTL (opposite of English/French)
   const isRTL = lang === 'ar';
+
+  const renderTickerContent = (item: { icon: ReactNode; text: string; colorClass: string; href: string }, key: string) => {
+    const inner = (
+      <>
+        {item.icon}
+        <span className={`tracking-wide whitespace-nowrap ${item.colorClass}`}>{item.text}</span>
+      </>
+    );
+
+    if (item.href) {
+      const isExternal = item.href.startsWith('http://') || item.href.startsWith('https://');
+      if (isExternal) {
+        return (
+          <a
+            key={key}
+            href={item.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 font-bold hover:opacity-80 hover:underline transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {inner}
+          </a>
+        );
+      }
+      return (
+        <Link
+          key={key}
+          href={item.href}
+          className="flex items-center gap-2 font-bold hover:opacity-80 hover:underline transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+        >
+          {inner}
+        </Link>
+      );
+    }
+
+    return (
+      <div key={key} className="flex items-center gap-2 font-bold hover:opacity-80 transition-opacity cursor-default whitespace-nowrap shrink-0">
+        {inner}
+      </div>
+    );
+  };
 
   return (
     <div className="bg-slate-100 dark:bg-[#131417] text-[11px] sm:text-xs py-1.5 overflow-hidden flex items-center relative z-50 transition-colors" dir="ltr">
@@ -98,21 +154,11 @@ export function TopTicker() {
       <div className="marquee-wrapper">
         {/* First block */}
         <div className="flex flex-nowrap items-center gap-8 sm:gap-14 pr-8 sm:pr-14" dir={isRTL ? 'rtl' : 'ltr'}>
-          {fullBlockItems.map((item, i) => (
-            <div key={`blk1-${i}`} className="flex items-center gap-2 font-bold hover:opacity-80 transition-opacity cursor-default whitespace-nowrap shrink-0">
-              {item.icon}
-              <span className={`tracking-wide whitespace-nowrap ${item.colorClass}`}>{item.text}</span>
-            </div>
-          ))}
+          {fullBlockItems.map((item, i) => renderTickerContent(item, `blk1-${i}`))}
         </div>
         {/* Second block (duplicate for seamless loop) */}
         <div className="flex flex-nowrap items-center gap-8 sm:gap-14 pr-8 sm:pr-14" dir={isRTL ? 'rtl' : 'ltr'} aria-hidden="true">
-          {fullBlockItems.map((item, i) => (
-            <div key={`blk2-${i}`} className="flex items-center gap-2 font-bold hover:opacity-80 transition-opacity cursor-default whitespace-nowrap shrink-0">
-              {item.icon}
-              <span className={`tracking-wide whitespace-nowrap ${item.colorClass}`}>{item.text}</span>
-            </div>
-          ))}
+          {fullBlockItems.map((item, i) => renderTickerContent(item, `blk2-${i}`))}
         </div>
       </div>
     </div>
@@ -392,6 +438,13 @@ function NavBar() {
             <Link href="/?tab=digital" onClick={() => handleNavCategory('digital')} className="hover:text-neutral-100 transition-colors">{t('nav.digital')}</Link>
             <Link href="/?tab=subscription" onClick={() => handleNavCategory('subscription')} className="hover:text-neutral-100 transition-colors">{t('nav.subs')}</Link>
             <Link href="/?tab=games" onClick={() => handleNavCategory('games')} className="hover:text-neutral-100 transition-colors">{t('nav.games')}</Link>
+            <Link
+              href="/redotpay-promo-code"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white text-xs font-bold transition-all whitespace-nowrap"
+            >
+              <span>💳</span>
+              <span>{lang === 'ar' ? 'كود RedotPay' : lang === 'fr' ? 'Code RedotPay' : 'RedotPay Code'}</span>
+            </Link>
           </nav>
         </div>
 
@@ -740,6 +793,18 @@ function NavBar() {
                   </div>
                   <span className="text-xs text-[var(--store-text-muted)] opacity-60">←</span>
                 </Link>
+
+                <Link
+                  href="/redotpay-promo-code"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/15 text-sm sm:text-base font-bold text-emerald-600 dark:text-emerald-400 transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span>💳</span>
+                    <span>{lang === 'ar' ? 'كود برومو RedotPay (خصم 2$ - 20$)' : lang === 'fr' ? 'Code Promo RedotPay (-2$ / -20$)' : 'RedotPay Promo Code ($2 - $20 OFF)'}</span>
+                  </div>
+                  <span className="text-xs opacity-70">←</span>
+                </Link>
               </nav>
             </div>
 
@@ -980,6 +1045,9 @@ function Footer() {
 
           <div className="flex flex-col space-y-4">
             <Link href="/" className="text-sm text-[var(--store-text-muted)] hover:text-emerald-500 font-medium transition-colors w-fit">{t('common.home')}</Link>
+            <Link href="/redotpay-promo-code" className="text-sm text-emerald-600 dark:text-emerald-400 hover:underline font-bold transition-colors w-fit">
+              💳 {lang === 'ar' ? 'كود برومو RedotPay (LOKTECH)' : lang === 'fr' ? 'Code Promo RedotPay (LOKTECH)' : 'RedotPay Promo Code (LOKTECH)'}
+            </Link>
             <Link href="/about" className="text-sm text-[var(--store-text-muted)] hover:text-emerald-500 font-medium transition-colors w-fit">{t('footer.about')}</Link>
             <Link href="/terms" className="text-sm text-[var(--store-text-muted)] hover:text-emerald-500 font-medium transition-colors w-fit">{t('footer.terms')}</Link>
             <Link href="/shipping-returns" className="text-sm text-[var(--store-text-muted)] hover:text-emerald-500 font-medium transition-colors w-fit">{t('footer.shippingReturns')}</Link>

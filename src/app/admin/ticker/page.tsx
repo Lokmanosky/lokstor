@@ -15,7 +15,8 @@ import {
   Check,
   Gauge,
   Zap,
-  ArrowLeftRight
+  ArrowLeftRight,
+  Link2
 } from 'lucide-react';
 import Link from 'next/link';
 import { useStoreSettings, saveStoreSettings, DEFAULT_TICKER_ITEMS, TickerItem } from '@/lib/store-settings';
@@ -44,10 +45,10 @@ export default function AdminTickerPage() {
   const [tickerSpeed, setTickerSpeed] = useState<number>(25);
   const [previewRTL, setPreviewRTL] = useState<boolean>(true);
   const [items, setItems] = useState<TickerItem[]>([
-    { text: '', icon: '🎧', color: 'amber' },
-    { text: '', icon: '⭐', color: 'emerald' },
-    { text: '', icon: '🚀', color: 'purple' },
-    { text: '', icon: '✨', color: 'rose' },
+    { text: '', icon: '🎧', color: 'amber', href: '' },
+    { text: '', icon: '⭐', color: 'emerald', href: '' },
+    { text: '', icon: '🚀', color: 'purple', href: '' },
+    { text: '', icon: '✨', color: 'rose', href: '' },
   ]);
 
   const [saving, setSaving] = useState(false);
@@ -73,20 +74,22 @@ export default function AdminTickerPage() {
         padded.push({
           text: sourceItems[i].text || '',
           icon: sourceItems[i].icon || DEFAULT_TICKER_ITEMS[i]?.icon || '✨',
-          color: sourceItems[i].color || fallbackColor
+          color: sourceItems[i].color || fallbackColor,
+          href: sourceItems[i].href || '',
         });
       } else {
         padded.push({
           text: DEFAULT_TICKER_ITEMS[i]?.text || '',
           icon: DEFAULT_TICKER_ITEMS[i]?.icon || '✨',
-          color: fallbackColor
+          color: fallbackColor,
+          href: '',
         });
       }
     }
     setItems(padded);
   }, [currentSettings]);
 
-  const handleItemChange = (index: number, field: 'text' | 'icon' | 'color', value: string) => {
+  const handleItemChange = (index: number, field: 'text' | 'icon' | 'color' | 'href', value: string) => {
     setItems(prev => {
       const copy = [...prev];
       copy[index] = { ...copy[index], [field]: value };
@@ -108,11 +111,12 @@ export default function AdminTickerPage() {
     setMessage(null);
 
     try {
-      // Clean up text and ensure color is preserved
+      // Clean up text and ensure color + optional href are preserved
       const cleanedItems = items.map((item, idx) => ({
         text: (item.text || '').trim(),
         icon: (item.icon || '').trim(),
         color: item.color || DEFAULT_SLOT_COLORS[idx] || 'amber',
+        href: (item.href || '').trim(),
       }));
 
       const finalSpeed = Math.max(8, Math.min(60, Number(tickerSpeed) || 25));
@@ -538,6 +542,57 @@ export default function AdminTickerPage() {
                       );
                     })}
                   </div>
+                </div>
+
+                {/* Optional Click Destination URL */}
+                <div className="pt-2 border-t border-[var(--admin-border)]/50 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-1 text-[11px] font-bold text-[var(--admin-text-muted)]">
+                      <Link2 className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>رابط الانتقال عند الضغط على العبارة (اختياري):</span>
+                    </label>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => handleItemChange(idx, 'href', '/redotpay-promo-code')}
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
+                          item.href === '/redotpay-promo-code'
+                            ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-500'
+                            : 'bg-[var(--admin-card)] border-[var(--admin-border)] text-[var(--admin-text-muted)] hover:border-emerald-500/40'
+                        }`}
+                      >
+                        💳 كود RedotPay
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleItemChange(idx, 'href', 'https://t.me/Loktech')}
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
+                          item.href === 'https://t.me/Loktech'
+                            ? 'bg-sky-500/20 border-sky-500/40 text-sky-400'
+                            : 'bg-[var(--admin-card)] border-[var(--admin-border)] text-[var(--admin-text-muted)] hover:border-sky-500/40'
+                        }`}
+                      >
+                        💬 تلغرام
+                      </button>
+                      {item.href && (
+                        <button
+                          type="button"
+                          onClick={() => handleItemChange(idx, 'href', '')}
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-[var(--admin-card)] border-[var(--admin-border)] text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                        >
+                          مسح
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    value={item.href || ''}
+                    onChange={(e) => handleItemChange(idx, 'href', e.target.value)}
+                    placeholder="مثال: /redotpay-promo-code أو https://t.me/Loktech"
+                    dir="ltr"
+                    className="w-full bg-[var(--admin-card)] border border-[var(--admin-border)] text-[var(--admin-text)] text-xs font-mono rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500 transition-colors"
+                  />
                 </div>
 
                 {/* Quick Emoji Picker Shortcuts */}

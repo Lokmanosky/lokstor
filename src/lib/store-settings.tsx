@@ -8,6 +8,7 @@ export interface TickerItem {
   text: string;
   icon?: string;
   color?: string; // e.g. 'amber', 'emerald', 'purple', 'rose', 'blue', 'cyan', 'orange', 'red', 'slate'
+  href?: string; // Optional destination URL when clicked (e.g. '/redotpay-promo-code')
 }
 
 export interface PaymentGatewaysConfig {
