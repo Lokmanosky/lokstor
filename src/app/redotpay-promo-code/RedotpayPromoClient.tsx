@@ -16,9 +16,39 @@ import {
   Globe,
   ArrowLeft,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Images,
+  Maximize2,
+  X,
 } from 'lucide-react';
 
 const REFERRAL_URL = 'https://url.hk/i/ar/7spve';
+
+const REGISTRATION_GUIDE_IMAGES = [
+  '/RED/0.jpg',
+  '/RED/1.5.jpg',
+  '/RED/2.5.jpg',
+  '/RED/3.5.jpg',
+  '/RED/3.9.jpg',
+  '/RED/4.jpg',
+  '/RED/5.jpg',
+  '/RED/6.jpg',
+  '/RED/7.jpg',
+  '/RED/8.jpg',
+  '/RED/8.5.png',
+  '/RED/9.jpg',
+  '/RED/10.jpg',
+  '/RED/11.jpg',
+  '/RED/12.png',
+  '/RED/13.png',
+  '/RED/14.png',
+  '/RED/15.png',
+  '/RED/16.png',
+  '/RED/17.jpg',
+  '/RED/23.jpg',
+  '/RED/24.jpg',
+];
 
 const CONTENT = {
   ar: {
@@ -87,6 +117,13 @@ const CONTENT = {
     ctaDesc: 'فريق متجر Loktech جاهز لمساعدتك في فتح البطاقة، شحن رصيد USDT، أو دفع الاشتراكات بالدينار الجزائري وبطاقة الذهبية / CIB.',
     ctaStoreBtn: 'تصفح خدمات ومنتجات المتجر',
     ctaTelegramBtn: 'راسلنا على تلغرام',
+    visualTitle: 'الشرح المصور لطريقة التسجيل وتفعيل الكود',
+    visualSubtitle: 'تصفح الصور بالترتيب خطوة بخطوة لتسجيل حسابك وطلب بطاقة RedotPay بنجاح',
+    stepWord: 'خطوة',
+    ofWord: 'من',
+    prevBtn: 'السابق',
+    nextBtn: 'التالي',
+    zoomHint: 'اضغط للتكبير',
   },
   en: {
     breadcrumbHome: 'Home',
@@ -154,6 +191,13 @@ const CONTENT = {
     ctaDesc: 'The Loktech team is ready to help you activate your card, top up USDT, or pay subscriptions in DZD via Edahabia / CIB.',
     ctaStoreBtn: 'Browse Store Products',
     ctaTelegramBtn: 'Message us on Telegram',
+    visualTitle: 'Visual Step-by-Step Registration Guide',
+    visualSubtitle: 'Follow these screenshots in order to sign up and activate your RedotPay promo code',
+    stepWord: 'Step',
+    ofWord: 'of',
+    prevBtn: 'Previous',
+    nextBtn: 'Next',
+    zoomHint: 'Click to zoom',
   },
   fr: {
     breadcrumbHome: 'Accueil',
@@ -221,12 +265,21 @@ const CONTENT = {
     ctaDesc: 'L’équipe Loktech vous accompagne pour l’ouverture de votre carte, la recharge USDT ou vos abonnements en DZD via Edahabia / CIB.',
     ctaStoreBtn: 'Parcourir la boutique',
     ctaTelegramBtn: 'Contacter sur Telegram',
+    visualTitle: 'Guide visuel d’inscription étape par étape',
+    visualSubtitle: 'Parcourez les captures d’écran dans l’ordre pour créer votre compte et activer le code promo',
+    stepWord: 'Étape',
+    ofWord: 'sur',
+    prevBtn: 'Précédent',
+    nextBtn: 'Suivant',
+    zoomHint: 'Cliquer pour agrandir',
   },
 };
 
 export default function RedotpayPromoClient() {
   const { lang } = useTranslation();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [activeSlide, setActiveSlide] = useState<number>(0);
+  const [zoomOpen, setZoomOpen] = useState<boolean>(false);
 
   const c = CONTENT[lang] || CONTENT.ar;
   const isRTL = lang === 'ar';
@@ -552,6 +605,159 @@ export default function RedotpayPromoClient() {
             </div>
           </div>
         </div>
+
+        {/* Visual Step-by-Step Registration Screenshots Gallery */}
+        <div className="bg-[var(--store-card)] border border-[var(--store-border)] rounded-3xl p-5 sm:p-8 space-y-5 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--store-border)] pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Images className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-[var(--store-text)]">{c.visualTitle}</h3>
+                <p className="text-xs text-[var(--store-text-muted)]">{c.visualSubtitle}</p>
+              </div>
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-bold self-start sm:self-auto">
+              <span>{c.stepWord}</span>
+              <span className="font-mono">{activeSlide + 1}</span>
+              <span>{c.ofWord}</span>
+              <span className="font-mono">{REGISTRATION_GUIDE_IMAGES.length}</span>
+            </div>
+          </div>
+
+          {/* Main Active Screenshot Frame */}
+          <div className="relative rounded-2xl bg-[var(--store-hover)] border border-[var(--store-border)] p-3 sm:p-5 flex flex-col items-center justify-center">
+            <div className="relative w-full flex items-center justify-center">
+              <img
+                src={REGISTRATION_GUIDE_IMAGES[activeSlide]}
+                alt={`${c.visualTitle} - ${c.stepWord} ${activeSlide + 1}`}
+                onClick={() => setZoomOpen(true)}
+                className="max-h-[480px] w-auto rounded-xl object-contain shadow-md cursor-zoom-in transition-transform"
+              />
+
+              <button
+                type="button"
+                onClick={() => setZoomOpen(true)}
+                className="absolute bottom-3 right-3 px-2.5 py-1.5 rounded-lg bg-black/70 hover:bg-black/90 text-white text-[11px] font-bold flex items-center gap-1 backdrop-blur-xs transition-all cursor-pointer shadow"
+                title={c.zoomHint}
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{c.zoomHint}</span>
+              </button>
+            </div>
+
+            {/* Navigation Controls */}
+            <div className="w-full flex items-center justify-between gap-3 pt-4 mt-4 border-t border-[var(--store-border)]">
+              <button
+                type="button"
+                onClick={() => setActiveSlide((prev) => (prev > 0 ? prev - 1 : REGISTRATION_GUIDE_IMAGES.length - 1))}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--store-card)] border border-[var(--store-border)] hover:border-emerald-500/50 text-xs font-bold text-[var(--store-text)] transition-all cursor-pointer active:scale-95"
+              >
+                {isRTL ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+                <span>{c.prevBtn}</span>
+              </button>
+
+              {/* Progress Bar */}
+              <div className="flex-1 max-w-xs hidden sm:block">
+                <div className="w-full h-1.5 rounded-full bg-[var(--store-border)] overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                    style={{ width: `${Math.round(((activeSlide + 1) / REGISTRATION_GUIDE_IMAGES.length) * 100)}%` }}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveSlide((prev) => (prev < REGISTRATION_GUIDE_IMAGES.length - 1 ? prev + 1 : 0))}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95"
+              >
+                <span>{c.nextBtn}</span>
+                {isRTL ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Scrollable Thumbnails Strip */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+            {REGISTRATION_GUIDE_IMAGES.map((src, idx) => {
+              const isActive = idx === activeSlide;
+              return (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => setActiveSlide(idx)}
+                  className={`relative shrink-0 w-14 h-20 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
+                    isActive
+                      ? 'border-emerald-500 ring-2 ring-emerald-500/30 scale-105'
+                      : 'border-[var(--store-border)] opacity-65 hover:opacity-100'
+                  }`}
+                  title={`${c.stepWord} ${idx + 1}`}
+                >
+                  <img
+                    src={src}
+                    alt={`${c.stepWord} ${idx + 1}`}
+                    loading="lazy"
+                    className="w-full h-full object-cover"
+                  />
+                  <span
+                    className={`absolute bottom-0.5 right-0.5 px-1.5 py-0.2 rounded text-[10px] font-mono font-bold ${
+                      isActive ? 'bg-emerald-600 text-white' : 'bg-black/70 text-white'
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Fullscreen Lightbox Modal for Registration Guide */}
+        {zoomOpen && (
+          <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+            <div className="fixed inset-0" onClick={() => setZoomOpen(false)} />
+
+            <div className="relative z-10 max-w-4xl w-full flex items-center justify-between text-white mb-3">
+              <span className="text-xs sm:text-sm font-bold bg-white/10 px-3 py-1 rounded-full">
+                {c.stepWord} {activeSlide + 1} {c.ofWord} {REGISTRATION_GUIDE_IMAGES.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoomOpen(false)}
+                className="p-2 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="relative z-10 max-w-4xl w-full flex items-center justify-center gap-2 sm:gap-4">
+              <button
+                type="button"
+                onClick={() => setActiveSlide((prev) => (prev > 0 ? prev - 1 : REGISTRATION_GUIDE_IMAGES.length - 1))}
+                className="p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer shrink-0"
+              >
+                {isRTL ? <ChevronRight className="w-6 h-6" /> : <ChevronLeft className="w-6 h-6" />}
+              </button>
+
+              <img
+                src={REGISTRATION_GUIDE_IMAGES[activeSlide]}
+                alt={`${c.visualTitle} - ${c.stepWord} ${activeSlide + 1}`}
+                className="max-h-[82vh] max-w-full rounded-2xl object-contain shadow-2xl"
+              />
+
+              <button
+                type="button"
+                onClick={() => setActiveSlide((prev) => (prev < REGISTRATION_GUIDE_IMAGES.length - 1 ? prev + 1 : 0))}
+                className="p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer shrink-0"
+              >
+                {isRTL ? <ChevronLeft className="w-6 h-6" /> : <ChevronRight className="w-6 h-6" />}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Features of RedotPay */}
         <div className="space-y-6">
