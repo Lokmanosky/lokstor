@@ -280,10 +280,42 @@ export default function RedotpayPromoClient() {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [activeSlide, setActiveSlide] = useState<number>(0);
   const [zoomOpen, setZoomOpen] = useState<boolean>(false);
+  const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null);
 
   const c = CONTENT[lang] || CONTENT.ar;
   const isRTL = lang === 'ar';
   const BackArrow = isRTL ? ArrowRight : ArrowLeft;
+
+  const goToNextSlide = () => {
+    setActiveSlide((prev) => (prev < REGISTRATION_GUIDE_IMAGES.length - 1 ? prev + 1 : 0));
+  };
+
+  const goToPrevSlide = () => {
+    setActiveSlide((prev) => (prev > 0 ? prev - 1 : REGISTRATION_GUIDE_IMAGES.length - 1));
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    setTouchStart({ x: e.touches[0].clientX, y: e.touches[0].clientY });
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStart || e.changedTouches.length === 0) return;
+    const diffX = e.changedTouches[0].clientX - touchStart.x;
+    const diffY = e.changedTouches[0].clientY - touchStart.y;
+    setTouchStart(null);
+
+    // Only treat as horizontal swipe if horizontal movement is dominant and > 45px
+    if (Math.abs(diffX) > 45 && Math.abs(diffX) > Math.abs(diffY)) {
+      if (isRTL) {
+        if (diffX > 0) goToNextSlide();
+        else goToPrevSlide();
+      } else {
+        if (diffX < 0) goToNextSlide();
+        else goToPrevSlide();
+      }
+    }
+  };
 
   const copyToClipboard = (code: string) => {
     navigator.clipboard.writeText(code);
@@ -629,11 +661,16 @@ export default function RedotpayPromoClient() {
 
           {/* Main Active Screenshot Frame */}
           <div className="relative rounded-2xl bg-[var(--store-hover)] border border-[var(--store-border)] p-3 sm:p-5 flex flex-col items-center justify-center">
-            <div className="relative w-full flex items-center justify-center">
+            <div
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+              className="relative w-full flex items-center justify-center touch-pan-y select-none"
+            >
               <img
                 src={REGISTRATION_GUIDE_IMAGES[activeSlide]}
                 alt={`${c.visualTitle} - ${c.stepWord} ${activeSlide + 1}`}
                 onClick={() => setZoomOpen(true)}
+                draggable={false}
                 className="max-h-[480px] w-auto rounded-xl object-contain shadow-md cursor-zoom-in transition-transform"
               />
 
@@ -652,7 +689,7 @@ export default function RedotpayPromoClient() {
             <div className="w-full flex items-center justify-between gap-3 pt-4 mt-4 border-t border-[var(--store-border)]">
               <button
                 type="button"
-                onClick={() => setActiveSlide((prev) => (prev > 0 ? prev - 1 : REGISTRATION_GUIDE_IMAGES.length - 1))}
+                onClick={goToPrevSlide}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--store-card)] border border-[var(--store-border)] hover:border-emerald-500/50 text-xs font-bold text-[var(--store-text)] transition-all cursor-pointer active:scale-95"
               >
                 {isRTL ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -671,7 +708,7 @@ export default function RedotpayPromoClient() {
 
               <button
                 type="button"
-                onClick={() => setActiveSlide((prev) => (prev < REGISTRATION_GUIDE_IMAGES.length - 1 ? prev + 1 : 0))}
+                onClick={goToNextSlide}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95"
               >
                 <span>{c.nextBtn}</span>
@@ -733,10 +770,14 @@ export default function RedotpayPromoClient() {
               </button>
             </div>
 
-            <div className="relative z-10 max-w-4xl w-full flex items-center justify-center gap-2 sm:gap-4">
+            <div
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+              className="relative z-10 max-w-4xl w-full flex items-center justify-center gap-2 sm:gap-4 touch-pan-y select-none"
+            >
               <button
                 type="button"
-                onClick={() => setActiveSlide((prev) => (prev > 0 ? prev - 1 : REGISTRATION_GUIDE_IMAGES.length - 1))}
+                onClick={goToPrevSlide}
                 className="p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer shrink-0"
               >
                 {isRTL ? <ChevronRight className="w-6 h-6" /> : <ChevronLeft className="w-6 h-6" />}
@@ -745,12 +786,13 @@ export default function RedotpayPromoClient() {
               <img
                 src={REGISTRATION_GUIDE_IMAGES[activeSlide]}
                 alt={`${c.visualTitle} - ${c.stepWord} ${activeSlide + 1}`}
+                draggable={false}
                 className="max-h-[82vh] max-w-full rounded-2xl object-contain shadow-2xl"
               />
 
               <button
                 type="button"
-                onClick={() => setActiveSlide((prev) => (prev < REGISTRATION_GUIDE_IMAGES.length - 1 ? prev + 1 : 0))}
+                onClick={goToNextSlide}
                 className="p-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer shrink-0"
               >
                 {isRTL ? <ChevronLeft className="w-6 h-6" /> : <ChevronRight className="w-6 h-6" />}
