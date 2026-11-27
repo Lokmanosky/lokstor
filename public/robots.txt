@@ -5,6 +5,8 @@ Disallow: /api/
 Disallow: /account/
 Disallow: /checkout/
 
+Sitemap: https://www.loktech.store/sitemap.xml
+
 # Block aggressive AI scrapers and SEO bot spam that drain bandwidth & server limits
 User-agent: Bytespider
 Disallow: /
