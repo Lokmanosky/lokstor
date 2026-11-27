@@ -27,14 +27,6 @@ export const metadata: Metadata = {
     description: 'هدية 5$ عند التسجيل + خصم 2$ على البطاقة الافتراضية بكود LOKTECH وخصم 20$ على البطاقة البلاستيكية بكود LOKSTOR.',
     url: 'https://www.loktech.store/redotpay-promo-code',
     siteName: 'Loktech',
-    images: [
-      {
-        url: 'https://www.loktech.store/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'كود برومو بطاقة ريدوت باي LOKTECH',
-      },
-    ],
     locale: 'ar_DZ',
     type: 'article',
   },
@@ -42,7 +34,6 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'كود برومو ريدوت باي: هدية 5$ عند التسجيل + LOKTECH لخصم 2$ و LOKSTOR لخصم 20$',
     description: 'سجّل واحصل على هدية 5$، مع خصم فوري على بطاقات RedotPay الافتراضية والبلاستيكية في الجزائر.',
-    images: ['https://www.loktech.store/og-image.png'],
   },
 };
 
