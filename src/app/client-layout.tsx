@@ -1175,8 +1175,117 @@ function ForcedRefreshWatcher() {
 function MaintenanceScreen() {
   const s = useStoreSettings();
   const { lang } = useTranslation();
-  const { isAdmin } = useAuth();
+  const { isAdmin, signOut } = useAuth();
   const isRTL = lang === 'ar';
+
+  // Secret 10-tap backdoor on the logo to open Admin-only login on a new device
+  const [tapState, setTapState] = useState({ count: 0, lastAt: 0 });
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
+
+  const handleLogoTap = () => {
+    const now = Date.now();
+    const isWithinWindow = now - tapState.lastAt < 4000;
+    const nextCount = isWithinWindow ? tapState.count + 1 : 1;
+    if (nextCount >= 10) {
+      setTapState({ count: 0, lastAt: 0 });
+      setAuthError('');
+      setAdminModalOpen(true);
+    } else {
+      setTapState({ count: nextCount, lastAt: now });
+    }
+  };
+
+  const verifyAdminAndEnter = async (firebaseUser: any) => {
+    try {
+      const token = await firebaseUser.getIdToken(true);
+      const res = await fetch('/api/admin/verify', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.isAdmin) {
+        window.location.href = '/admin/settings';
+        return;
+      }
+    } catch {}
+
+    // Non-admin user: sign out immediately and show maintenance rejection
+    try {
+      await signOut();
+    } catch {}
+    setAuthError(
+      lang === 'ar'
+        ? '⛔ المتجر مغلق حالياً في وقت الصيانة — تسجيل الدخول متاح لحساب الإدارة فقط.'
+        : lang === 'fr'
+        ? '⛔ La boutique est fermée pour maintenance — connexion réservée à l’administrateur uniquement.'
+        : '⛔ Store is closed for maintenance — login is restricted to admin accounts only.'
+    );
+  };
+
+  const handleSecretEmailLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminEmail.trim() || !adminPassword) return;
+    setAuthError('');
+    setAuthLoading(true);
+    try {
+      const cred = await signInWithEmailAndPassword(auth, adminEmail.trim(), adminPassword);
+      await verifyAdminAndEnter(cred.user);
+    } catch (err: any) {
+      setAuthError(
+        err?.message?.includes('invalid-credential')
+          ? lang === 'ar'
+            ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة'
+            : lang === 'fr'
+            ? 'Email ou mot de passe incorrect'
+            : 'Invalid email or password'
+          : lang === 'ar'
+          ? 'حدث خطأ أثناء تسجيل الدخول'
+          : 'Login failed'
+      );
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleSecretGoogleLogin = async () => {
+    setAuthError('');
+    setGoogleLoading(true);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    try {
+      const cred = await signInWithPopup(auth, provider);
+      await verifyAdminAndEnter(cred.user);
+    } catch (err: any) {
+      if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
+        setGoogleLoading(false);
+        return;
+      }
+      if (err?.code === 'auth/popup-blocked') {
+        try {
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch {
+          setAuthError(
+            lang === 'ar'
+              ? 'تم حظر النافذة المنبثقة من المتصفح، يرجى السماح بها'
+              : 'Popup blocked by browser'
+          );
+        }
+      } else {
+        setAuthError(
+          lang === 'ar' ? 'تعذّر تسجيل الدخول عبر Google' : 'Google sign-in failed'
+        );
+      }
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   const defaultTitle =
     lang === 'ar'
@@ -1212,14 +1321,15 @@ function MaintenanceScreen() {
       <div className="max-w-lg w-full bg-[var(--store-card)] border border-[var(--store-border)] rounded-3xl p-7 sm:p-10 text-center space-y-6 shadow-xl relative overflow-hidden">
         <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500" />
 
-        {/* Store Logo & Brand */}
+        {/* Store Logo & Brand (Secret 10-tap Admin Backdoor) */}
         <div className="flex flex-col items-center gap-3">
           <img
             src={s.logoImageUrl || '/logo-round.png'}
             alt={s.storeName || 'Lokstor'}
-            className="w-16 h-16 rounded-2xl object-contain border border-[var(--store-border)] shadow-sm bg-[var(--store-hover)] p-1.5"
+            onClick={handleLogoTap}
+            className="w-16 h-16 rounded-2xl object-contain border border-[var(--store-border)] shadow-sm bg-[var(--store-hover)] p-1.5 select-none cursor-default"
           />
-          <span className="font-black text-base tracking-wider uppercase text-[var(--store-text)]">
+          <span className="font-black text-base tracking-wider uppercase text-[var(--store-text)] select-none">
             {s.storeName || 'LOKSTOR'}
           </span>
         </div>
@@ -1279,6 +1389,122 @@ function MaintenanceScreen() {
           </div>
         )}
       </div>
+
+      {/* Secret Admin-Only Login Modal */}
+      {adminModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0"
+            onClick={() => {
+              if (!authLoading && !googleLoading) setAdminModalOpen(false);
+            }}
+          />
+          <div className="relative z-10 max-w-sm w-full bg-[var(--store-card)] border border-[var(--store-border)] rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
+            <button
+              type="button"
+              onClick={() => setAdminModalOpen(false)}
+              className="absolute top-4 left-4 p-1.5 rounded-full text-[var(--store-text-muted)] hover:text-[var(--store-text)] hover:bg-[var(--store-hover)] transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="text-center space-y-1.5">
+              <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-500 flex items-center justify-center mx-auto">
+                <Lock className="w-5 h-5" />
+              </div>
+              <h2 className="text-lg font-black text-[var(--store-text)]">
+                {lang === 'ar' ? 'دخول الإدارة فقط' : lang === 'fr' ? 'Accès Administrateur' : 'Admin Access Only'}
+              </h2>
+              <p className="text-[11px] text-[var(--store-text-muted)]">
+                {lang === 'ar'
+                  ? 'المتجر مغلق للصيانة — يُسمح فقط لحساب المسؤول بالدخول'
+                  : lang === 'fr'
+                  ? 'Boutique en maintenance — réservé à l’administrateur'
+                  : 'Store in maintenance — admin account only'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSecretGoogleLogin}
+              disabled={googleLoading || authLoading}
+              className="w-full py-2.5 px-4 rounded-xl border border-[var(--store-border)] bg-[var(--store-hover)] hover:border-emerald-500/50 text-[var(--store-text)] font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 transition-all cursor-pointer disabled:opacity-50"
+            >
+              <GoogleIcon />
+              <span>
+                {googleLoading
+                  ? lang === 'ar' ? 'جاري التحقق...' : 'Verifying...'
+                  : lang === 'ar' ? 'الدخول بحساب Google (الإدارة)' : 'Sign in with Google (Admin)'}
+              </span>
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="h-px flex-1 bg-[var(--store-border)]" />
+              <span className="text-[11px] text-[var(--store-text-muted)] font-bold">
+                {lang === 'ar' ? 'أو بالبريد' : 'OR'}
+              </span>
+              <div className="h-px flex-1 bg-[var(--store-border)]" />
+            </div>
+
+            <form onSubmit={handleSecretEmailLogin} className="space-y-3 text-right">
+              <div>
+                <label className="block text-[11px] font-bold text-[var(--store-text-muted)] mb-1">
+                  {lang === 'ar' ? 'بريد الإدارة' : 'Admin Email'}
+                </label>
+                <input
+                  type="email"
+                  required
+                  dir="ltr"
+                  value={adminEmail}
+                  onChange={(e) => setAdminEmail(e.target.value)}
+                  placeholder="admin@email.com"
+                  className="w-full bg-[var(--store-bg)] border border-[var(--store-border)] text-[var(--store-text)] text-xs sm:text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[var(--store-text-muted)] mb-1">
+                  {lang === 'ar' ? 'كلمة المرور' : 'Password'}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    required
+                    dir="ltr"
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full bg-[var(--store-bg)] border border-[var(--store-border)] text-[var(--store-text)] text-xs sm:text-sm rounded-xl pr-3.5 pl-9 py-2.5 focus:outline-none focus:border-emerald-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass(!showPass)}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--store-text-muted)] hover:text-emerald-500"
+                  >
+                    {showPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              {authError && (
+                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-bold text-center leading-relaxed">
+                  {authError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={authLoading || googleLoading}
+                className="chargily-btn w-full py-2.5 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
+              >
+                {authLoading
+                  ? lang === 'ar' ? 'جاري التحقق من الصلاحية...' : 'Verifying...'
+                  : lang === 'ar' ? 'دخول لوحة التحكم' : 'Sign In to Admin'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
