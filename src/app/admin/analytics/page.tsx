@@ -82,6 +82,7 @@ export default function AdminAnalyticsPage() {
   const [paymentFilter, setPaymentFilter] = useState<string>('all');
   const [operationSelect, setOperationSelect] = useState<string>('all');
   const [operationSearch, setOperationSearch] = useState<string>('');
+  const [customerSearch, setCustomerSearch] = useState<string>('');
   const [sortBy, setSortBy] = useState<SortMode>('newest');
 
   // Chart controls
@@ -207,6 +208,14 @@ export default function AdminAnalyticsPage() {
         if (!matchesOp) return false;
       }
 
+      if (customerSearch.trim()) {
+        const cq = customerSearch.trim().toLowerCase();
+        const custName = (o.customerName || o.userName || '').toLowerCase();
+        const custEmail = (o.customerEmail || '').toLowerCase();
+        const custPhone = (o.customerPhone || '').toLowerCase();
+        if (!custName.includes(cq) && !custEmail.includes(cq) && !custPhone.includes(cq)) return false;
+      }
+
       const amt = getOrderAmount(o);
       if (amountMode === 'lt' && amt >= threshold) return false;
       if (amountMode === 'gt' && amt <= threshold) return false;
@@ -222,7 +231,7 @@ export default function AdminAnalyticsPage() {
     });
 
     return list;
-  }, [orders, dateRange, statusFilter, paymentFilter, operationSelect, operationSearch, amountMode, amountThreshold, amountMin, amountMax, sortBy]);
+  }, [orders, dateRange, statusFilter, paymentFilter, operationSelect, operationSearch, customerSearch, amountMode, amountThreshold, amountMin, amountMax, sortBy]);
 
   // Summary KPIs
   const summary = useMemo(() => {
@@ -360,6 +369,7 @@ export default function AdminAnalyticsPage() {
     setPaymentFilter('all');
     setOperationSelect('all');
     setOperationSearch('');
+    setCustomerSearch('');
     setSortBy('newest');
     setChartGranularity('daily');
   };
@@ -572,8 +582,8 @@ export default function AdminAnalyticsPage() {
           </div>
         </div>
 
-        {/* 3. Operation Name Filter (اسم العملية / المنتج) */}
-        <div className="pt-3 border-t border-[var(--admin-border)]/70 grid grid-cols-1 md:grid-cols-2 gap-3">
+        {/* 3. Operation Name & Customer Search Filter */}
+        <div className="pt-3 border-t border-[var(--admin-border)]/70 grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="space-y-1">
             <label className="text-[11px] font-bold text-[var(--admin-text-muted)] block">
               تصفية حسب اسم العملية / المنتج:
@@ -609,6 +619,32 @@ export default function AdminAnalyticsPage() {
                 <button
                   type="button"
                   onClick={() => setOperationSearch('')}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--admin-text-muted)] hover:text-[var(--admin-text)] cursor-pointer"
+                  title="مسح البحث"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold text-[var(--admin-text-muted)] block">
+              بحث باسم العميل أو بريده الإلكتروني:
+            </label>
+            <div className="relative">
+              <Search className="w-4 h-4 text-[var(--admin-text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder="اسم العميل، البريد الإلكتروني، أو الهاتف..."
+                className={`${inputCls} w-full pr-9 pl-8`}
+              />
+              {customerSearch && (
+                <button
+                  type="button"
+                  onClick={() => setCustomerSearch('')}
                   className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--admin-text-muted)] hover:text-[var(--admin-text)] cursor-pointer"
                   title="مسح البحث"
                 >
