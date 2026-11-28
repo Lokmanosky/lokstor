@@ -77,7 +77,7 @@ export default function OrdersPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'paid' | 'pending' | 'pending_manual_review' | 'failed'>('ALL');
   const [paymentFilter, setPaymentFilter] = useState<'ALL' | 'chargily' | 'oneclick' | 'redotpay' | 'binance'>('ALL');
-  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'highest' | 'lowest'>('newest');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'highest' | 'lowest' | 'most_repeated'>('newest');
 
   // Bulk Selection States
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
@@ -757,6 +757,14 @@ export default function OrdersPage() {
     }
 
     // 4. Sort Order
+    const emailCountsForSort: Record<string, number> = {};
+    if (sortBy === 'most_repeated') {
+      result.forEach(o => {
+        const em = (o.customerEmail || '').trim().toLowerCase();
+        if (em) emailCountsForSort[em] = (emailCountsForSort[em] || 0) + 1;
+      });
+    }
+
     result.sort((a, b) => {
       const dateA = Number(a.createdAt || 0);
       const dateB = Number(b.createdAt || 0);
@@ -764,6 +772,15 @@ export default function OrdersPage() {
       const priceB = Number(b.amount || b.productPrice || 0);
 
       switch (sortBy) {
+        case 'most_repeated': {
+          const emailA = (a.customerEmail || '').trim().toLowerCase();
+          const emailB = (b.customerEmail || '').trim().toLowerCase();
+          const countA = emailA ? (emailCountsForSort[emailA] || 0) : 0;
+          const countB = emailB ? (emailCountsForSort[emailB] || 0) : 0;
+          if (countB !== countA) return countB - countA;
+          if (emailA !== emailB) return emailA.localeCompare(emailB);
+          return dateB - dateA;
+        }
         case 'oldest':
           return dateA - dateB;
         case 'highest':
@@ -778,6 +795,16 @@ export default function OrdersPage() {
 
     return result;
   }, [orders, statusFilter, paymentFilter, searchQuery, sortBy]);
+
+  // Count repeated emails in current filtered orders to highlight duplicates
+  const filteredEmailCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    filteredOrders.forEach(o => {
+      const em = (o.customerEmail || '').trim().toLowerCase();
+      if (em) counts[em] = (counts[em] || 0) + 1;
+    });
+    return counts;
+  }, [filteredOrders]);
 
   // Automatically prune selected IDs that are no longer in filteredOrders (e.g. cancelled/completed/filtered out)
   useEffect(() => {
@@ -1015,6 +1042,7 @@ export default function OrdersPage() {
               <option value="oldest">الأقدم أولاً</option>
               <option value="highest">الأعلى سعراً</option>
               <option value="lowest">الأقل سعراً</option>
+              <option value="most_repeated">الطلبات المتشابهة (الأكثر تكراراً أولاً)</option>
             </select>
           </div>
         </div>
@@ -1294,6 +1322,20 @@ export default function OrdersPage() {
                         ) : (
                           <span className="text-[var(--admin-text-muted)] text-[11px] font-mono">—</span>
                         )}
+
+                        {(() => {
+                          const emailKey = (o.customerEmail || '').trim().toLowerCase();
+                          const repeatCount = emailKey ? (filteredEmailCounts[emailKey] || 0) : 0;
+                          if (repeatCount <= 1) return null;
+                          return (
+                            <span
+                              className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-500 border border-indigo-500/30 w-fit mt-0.5"
+                              title={`هذا الإيميل متكرر ${repeatCount} مرات في الطلبات الحالية`}
+                            >
+                              🔁 متكرر ×{repeatCount}
+                            </span>
+                          );
+                        })()}
 
                         {o.customerPhone && (
                           <button
