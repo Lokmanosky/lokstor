@@ -489,6 +489,105 @@ export default function AdminAnalyticsPage() {
         </div>
       </div>
 
+      {/* Breakdown: Top Products + Payment Gateways + Store Traffic */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Top Products */}
+        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
+          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+            <Award className="w-4 h-4 text-amber-500" />
+            <span>أكثر المنتجات مبيعاً (حسب الفلتر)</span>
+          </h3>
+          {topProducts.length === 0 ? (
+            <p className="text-xs text-[var(--admin-text-muted)]">لا توجد بيانات.</p>
+          ) : (
+            <div className="space-y-3">
+              {topProducts.map((p, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setOperationSelect((prev) => (prev === p.name ? 'all' : p.name))}
+                  className={`w-full text-right space-y-1 p-1.5 -mx-1.5 rounded-xl transition-colors cursor-pointer ${
+                    operationSelect === p.name ? 'bg-emerald-500/10 ring-1 ring-emerald-500/30' : 'hover:bg-[var(--admin-hover)]'
+                  }`}
+                  title="اضغط لعرض إحصائيات هذه العملية فقط"
+                >
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span className="text-[var(--admin-text)] truncate max-w-[60%]">{p.name}</span>
+                    <span className="text-emerald-500 font-mono">
+                      {p.revenue.toLocaleString()} {currency} ({p.count})
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-[var(--admin-bg)] overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full"
+                      style={{
+                        width: `${Math.max(8, Math.round((p.revenue / (topProducts[0]?.revenue || 1)) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Payment Gateways Breakdown */}
+        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
+          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+            <CreditCard className="w-4 h-4 text-sky-500" />
+            <span>توزيع بوابات الدفع</span>
+          </h3>
+          <div className="space-y-3">
+            {paymentBreakdown.map((m) => (
+              <div key={m.id} className="space-y-1">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className="text-[var(--admin-text)]">{m.label}</span>
+                  <span className="text-[var(--admin-text-muted)] font-mono">
+                    {m.revenue.toLocaleString()} {currency} ({m.count})
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-[var(--admin-bg)] overflow-hidden">
+                  <div
+                    className={`h-full ${m.color} rounded-full`}
+                    style={{
+                      width: `${summary.totalRevenue > 0 ? Math.round((m.revenue / summary.totalRevenue) * 100) : 0}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Global Traffic Stats */}
+        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
+          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+            <Eye className="w-4 h-4 text-purple-500" />
+            <span>إحصائيات الزيارات العامة</span>
+          </h3>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="p-3.5 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
+              <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
+                <Eye className="w-3.5 h-3.5 text-indigo-500" />
+                <span>إجمالي الزيارات</span>
+              </span>
+              <p className="text-lg font-black text-[var(--admin-text)] font-mono">
+                {visitStats.totalVisits.toLocaleString()}
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
+              <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
+                <Users className="w-3.5 h-3.5 text-purple-500" />
+                <span>الزوار الفريدون</span>
+              </span>
+              <p className="text-lg font-black text-[var(--admin-text)] font-mono">
+                {visitStats.uniqueVisitors.toLocaleString()}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Filters Panel */}
       <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-5 shadow-xs">
         <div className="flex items-center gap-2 text-sm font-bold text-[var(--admin-text)]">
@@ -778,105 +877,6 @@ export default function AdminAnalyticsPage() {
               <option value="highest">الأعلى مبلغاً</option>
               <option value="lowest">الأقل مبلغاً</option>
             </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Breakdown: Top Products + Payment Gateways + Store Traffic */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Top Products */}
-        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
-          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-            <Award className="w-4 h-4 text-amber-500" />
-            <span>أكثر المنتجات مبيعاً (حسب الفلتر)</span>
-          </h3>
-          {topProducts.length === 0 ? (
-            <p className="text-xs text-[var(--admin-text-muted)]">لا توجد بيانات.</p>
-          ) : (
-            <div className="space-y-3">
-              {topProducts.map((p, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setOperationSelect((prev) => (prev === p.name ? 'all' : p.name))}
-                  className={`w-full text-right space-y-1 p-1.5 -mx-1.5 rounded-xl transition-colors cursor-pointer ${
-                    operationSelect === p.name ? 'bg-emerald-500/10 ring-1 ring-emerald-500/30' : 'hover:bg-[var(--admin-hover)]'
-                  }`}
-                  title="اضغط لعرض إحصائيات هذه العملية فقط"
-                >
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-[var(--admin-text)] truncate max-w-[60%]">{p.name}</span>
-                    <span className="text-emerald-500 font-mono">
-                      {p.revenue.toLocaleString()} {currency} ({p.count})
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-[var(--admin-bg)] overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-500 rounded-full"
-                      style={{
-                        width: `${Math.max(8, Math.round((p.revenue / (topProducts[0]?.revenue || 1)) * 100))}%`,
-                      }}
-                    />
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Payment Gateways Breakdown */}
-        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
-          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-            <CreditCard className="w-4 h-4 text-sky-500" />
-            <span>توزيع بوابات الدفع</span>
-          </h3>
-          <div className="space-y-3">
-            {paymentBreakdown.map((m) => (
-              <div key={m.id} className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[var(--admin-text)]">{m.label}</span>
-                  <span className="text-[var(--admin-text-muted)] font-mono">
-                    {m.revenue.toLocaleString()} {currency} ({m.count})
-                  </span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-[var(--admin-bg)] overflow-hidden">
-                  <div
-                    className={`h-full ${m.color} rounded-full`}
-                    style={{
-                      width: `${summary.totalRevenue > 0 ? Math.round((m.revenue / summary.totalRevenue) * 100) : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Global Traffic Stats */}
-        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
-          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-            <Eye className="w-4 h-4 text-purple-500" />
-            <span>إحصائيات الزيارات العامة</span>
-          </h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="p-3.5 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
-              <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
-                <Eye className="w-3.5 h-3.5 text-indigo-500" />
-                <span>إجمالي الزيارات</span>
-              </span>
-              <p className="text-lg font-black text-[var(--admin-text)] font-mono">
-                {visitStats.totalVisits.toLocaleString()}
-              </p>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
-              <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-purple-500" />
-                <span>الزوار الفريدون</span>
-              </span>
-              <p className="text-lg font-black text-[var(--admin-text)] font-mono">
-                {visitStats.uniqueVisitors.toLocaleString()}
-              </p>
-            </div>
           </div>
         </div>
       </div>
