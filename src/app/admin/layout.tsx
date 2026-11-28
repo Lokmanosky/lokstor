@@ -53,6 +53,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
   }, []);
 
+  useEffect(() => {
+    document.documentElement.style.zoom = !isMobile && !isLoginPage ? '0.8' : '';
+    return () => {
+      document.documentElement.style.zoom = '';
+    };
+  }, [isMobile, isLoginPage]);
+
   if (loading || (user && profileLoading)) {
     return (
       <div className="min-h-screen bg-[var(--admin-bg)] flex items-center justify-center text-[var(--admin-primary)] overflow-x-hidden">
