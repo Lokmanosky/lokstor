@@ -721,6 +721,178 @@ export default function AdminAnalyticsPage() {
         </div>
       </div>
 
+      {/* Breakdown: Top Products + Payment Gateways + Store Traffic */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Top Products */}
+        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
+          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+            <Award className="w-4 h-4 text-amber-500" />
+            <span>أكثر المنتجات مبيعاً (حسب الفلتر)</span>
+          </h3>
+          {topProducts.length === 0 ? (
+            <p className="text-xs text-[var(--admin-text-muted)]">لا توجد بيانات.</p>
+          ) : (
+            <div className="space-y-3">
+              {topProducts.map((p, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setOperationSelect((prev) => (prev === p.name ? 'all' : p.name))}
+                  className={`w-full text-right space-y-1 p-1.5 -mx-1.5 rounded-xl transition-colors cursor-pointer ${
+                    operationSelect === p.name ? 'bg-emerald-500/10 ring-1 ring-emerald-500/30' : 'hover:bg-[var(--admin-hover)]'
+                  }`}
+                  title="اضغط لعرض إحصائيات هذه العملية فقط"
+                >
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span className="text-[var(--admin-text)] truncate max-w-[60%]">{p.name}</span>
+                    <span className="text-emerald-500 font-mono">
+                      {p.revenue.toLocaleString()} {currency} ({p.count})
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-[var(--admin-bg)] overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full"
+                      style={{
+                        width: `${Math.max(8, Math.round((p.revenue / (topProducts[0]?.revenue || 1)) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Payment Gateways Breakdown */}
+        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
+          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+            <CreditCard className="w-4 h-4 text-sky-500" />
+            <span>توزيع بوابات الدفع</span>
+          </h3>
+          <div className="space-y-3">
+            {paymentBreakdown.map((m) => (
+              <div key={m.id} className="space-y-1">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className="text-[var(--admin-text)]">{m.label}</span>
+                  <span className="text-[var(--admin-text-muted)] font-mono">
+                    {m.revenue.toLocaleString()} {currency} ({m.count})
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-[var(--admin-bg)] overflow-hidden">
+                  <div
+                    className={`h-full ${m.color} rounded-full`}
+                    style={{
+                      width: `${summary.totalRevenue > 0 ? Math.round((m.revenue / summary.totalRevenue) * 100) : 0}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Global Traffic Stats */}
+        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
+          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+            <Eye className="w-4 h-4 text-purple-500" />
+            <span>إحصائيات الزيارات العامة</span>
+          </h3>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="p-3.5 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
+              <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
+                <Eye className="w-3.5 h-3.5 text-indigo-500" />
+                <span>إجمالي الزيارات</span>
+              </span>
+              <p className="text-lg font-black text-[var(--admin-text)] font-mono">
+                {visitStats.totalVisits.toLocaleString()}
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
+              <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
+                <Users className="w-3.5 h-3.5 text-purple-500" />
+                <span>الزوار الفريدون</span>
+              </span>
+              <p className="text-lg font-black text-[var(--admin-text)] font-mono">
+                {visitStats.uniqueVisitors.toLocaleString()}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filtered Orders Table */}
+      <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl overflow-hidden shadow-xs">
+        <div className="px-5 py-3.5 border-b border-[var(--admin-border)] flex items-center justify-between">
+          <h3 className="text-sm font-bold text-[var(--admin-text)]">
+            سجل الطلبات المطابقة للفلتر ({filteredOrders.length})
+          </h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs sm:text-sm text-right">
+            <thead className="bg-[var(--admin-bg)] text-[var(--admin-text-muted)] text-xs font-bold border-b border-[var(--admin-border)]">
+              <tr>
+                <th className="px-4 py-3">المنتج</th>
+                <th className="px-4 py-3">العميل</th>
+                <th className="px-4 py-3">البوابة</th>
+                <th className="px-4 py-3">المبلغ</th>
+                <th className="px-4 py-3">الحالة</th>
+                <th className="px-4 py-3">التاريخ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--admin-border)]">
+              {filteredOrders.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-xs text-[var(--admin-text-muted)]">
+                    لا توجد طلبات مطابقة لشروط البحث الحالية.
+                  </td>
+                </tr>
+              ) : (
+                filteredOrders.slice(0, 50).map((o) => {
+                  const ts = getOrderTimestamp(o);
+                  return (
+                    <tr key={o.id} className="hover:bg-[var(--admin-hover)] transition-colors">
+                      <td className="px-4 py-3 font-semibold text-[var(--admin-text)]">
+                        <div>{o.productName}</div>
+                        {o.selectedVariant?.name && (
+                          <span className="text-[11px] text-[var(--admin-text-muted)]">
+                            {o.selectedVariant.name}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-[var(--admin-text-muted)]">
+                        {o.customerName || o.userName || o.customerEmail}
+                      </td>
+                      <td className="px-4 py-3 text-xs font-mono uppercase text-[var(--admin-text-muted)]">
+                        {o.paymentMethod || 'chargily'}
+                      </td>
+                      <td className="px-4 py-3 font-mono font-bold text-emerald-500">
+                        {getOrderAmount(o).toLocaleString()} {currency}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                            o.status === 'paid'
+                              ? 'bg-emerald-500/15 text-emerald-500'
+                              : o.status === 'failed'
+                              ? 'bg-rose-500/15 text-rose-500'
+                              : 'bg-amber-500/15 text-amber-500'
+                          }`}
+                        >
+                          {o.status === 'paid' ? 'مدفوع' : o.status === 'failed' ? 'ملغى' : 'قيد الانتظار'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-xs font-mono text-[var(--admin-text-muted)]" dir="ltr">
+                        {ts ? new Date(ts).toLocaleString('ar-DZ') : '—'}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {/* Interactive Customizable Chart */}
       <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[var(--admin-border)] pb-3">
@@ -999,178 +1171,6 @@ export default function AdminAnalyticsPage() {
             </div>
           </div>
         )}
-      </div>
-
-      {/* Breakdown: Top Products + Payment Gateways + Store Traffic */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Top Products */}
-        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
-          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-            <Award className="w-4 h-4 text-amber-500" />
-            <span>أكثر المنتجات مبيعاً (حسب الفلتر)</span>
-          </h3>
-          {topProducts.length === 0 ? (
-            <p className="text-xs text-[var(--admin-text-muted)]">لا توجد بيانات.</p>
-          ) : (
-            <div className="space-y-3">
-              {topProducts.map((p, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setOperationSelect((prev) => (prev === p.name ? 'all' : p.name))}
-                  className={`w-full text-right space-y-1 p-1.5 -mx-1.5 rounded-xl transition-colors cursor-pointer ${
-                    operationSelect === p.name ? 'bg-emerald-500/10 ring-1 ring-emerald-500/30' : 'hover:bg-[var(--admin-hover)]'
-                  }`}
-                  title="اضغط لعرض إحصائيات هذه العملية فقط"
-                >
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-[var(--admin-text)] truncate max-w-[60%]">{p.name}</span>
-                    <span className="text-emerald-500 font-mono">
-                      {p.revenue.toLocaleString()} {currency} ({p.count})
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-[var(--admin-bg)] overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-500 rounded-full"
-                      style={{
-                        width: `${Math.max(8, Math.round((p.revenue / (topProducts[0]?.revenue || 1)) * 100))}%`,
-                      }}
-                    />
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Payment Gateways Breakdown */}
-        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
-          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-            <CreditCard className="w-4 h-4 text-sky-500" />
-            <span>توزيع بوابات الدفع</span>
-          </h3>
-          <div className="space-y-3">
-            {paymentBreakdown.map((m) => (
-              <div key={m.id} className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[var(--admin-text)]">{m.label}</span>
-                  <span className="text-[var(--admin-text-muted)] font-mono">
-                    {m.revenue.toLocaleString()} {currency} ({m.count})
-                  </span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-[var(--admin-bg)] overflow-hidden">
-                  <div
-                    className={`h-full ${m.color} rounded-full`}
-                    style={{
-                      width: `${summary.totalRevenue > 0 ? Math.round((m.revenue / summary.totalRevenue) * 100) : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Global Traffic Stats */}
-        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
-          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-            <Eye className="w-4 h-4 text-purple-500" />
-            <span>إحصائيات الزيارات العامة</span>
-          </h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="p-3.5 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
-              <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
-                <Eye className="w-3.5 h-3.5 text-indigo-500" />
-                <span>إجمالي الزيارات</span>
-              </span>
-              <p className="text-lg font-black text-[var(--admin-text)] font-mono">
-                {visitStats.totalVisits.toLocaleString()}
-              </p>
-            </div>
-            <div className="p-3.5 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
-              <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-purple-500" />
-                <span>الزوار الفريدون</span>
-              </span>
-              <p className="text-lg font-black text-[var(--admin-text)] font-mono">
-                {visitStats.uniqueVisitors.toLocaleString()}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filtered Orders Table */}
-      <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl overflow-hidden shadow-xs">
-        <div className="px-5 py-3.5 border-b border-[var(--admin-border)] flex items-center justify-between">
-          <h3 className="text-sm font-bold text-[var(--admin-text)]">
-            سجل الطلبات المطابقة للفلتر ({filteredOrders.length})
-          </h3>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs sm:text-sm text-right">
-            <thead className="bg-[var(--admin-bg)] text-[var(--admin-text-muted)] text-xs font-bold border-b border-[var(--admin-border)]">
-              <tr>
-                <th className="px-4 py-3">المنتج</th>
-                <th className="px-4 py-3">العميل</th>
-                <th className="px-4 py-3">البوابة</th>
-                <th className="px-4 py-3">المبلغ</th>
-                <th className="px-4 py-3">الحالة</th>
-                <th className="px-4 py-3">التاريخ</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--admin-border)]">
-              {filteredOrders.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-xs text-[var(--admin-text-muted)]">
-                    لا توجد طلبات مطابقة لشروط البحث الحالية.
-                  </td>
-                </tr>
-              ) : (
-                filteredOrders.slice(0, 50).map((o) => {
-                  const ts = getOrderTimestamp(o);
-                  return (
-                    <tr key={o.id} className="hover:bg-[var(--admin-hover)] transition-colors">
-                      <td className="px-4 py-3 font-semibold text-[var(--admin-text)]">
-                        <div>{o.productName}</div>
-                        {o.selectedVariant?.name && (
-                          <span className="text-[11px] text-[var(--admin-text-muted)]">
-                            {o.selectedVariant.name}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-[var(--admin-text-muted)]">
-                        {o.customerName || o.userName || o.customerEmail}
-                      </td>
-                      <td className="px-4 py-3 text-xs font-mono uppercase text-[var(--admin-text-muted)]">
-                        {o.paymentMethod || 'chargily'}
-                      </td>
-                      <td className="px-4 py-3 font-mono font-bold text-emerald-500">
-                        {getOrderAmount(o).toLocaleString()} {currency}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                            o.status === 'paid'
-                              ? 'bg-emerald-500/15 text-emerald-500'
-                              : o.status === 'failed'
-                              ? 'bg-rose-500/15 text-rose-500'
-                              : 'bg-amber-500/15 text-amber-500'
-                          }`}
-                        >
-                          {o.status === 'paid' ? 'مدفوع' : o.status === 'failed' ? 'ملغى' : 'قيد الانتظار'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-xs font-mono text-[var(--admin-text-muted)]" dir="ltr">
-                        {ts ? new Date(ts).toLocaleString('ar-DZ') : '—'}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
       </div>
     </div>
   );
