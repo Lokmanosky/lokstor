@@ -32,7 +32,7 @@ type StatusFilterMode = 'paid' | 'all' | 'pending' | 'failed';
 type SortMode = 'newest' | 'highest' | 'lowest';
 type ChartGranularity = 'daily' | 'monthly' | 'yearly';
 type ChartType = 'bar' | 'line';
-type ChartMetric = 'revenue' | 'orders';
+type ChartMetric = 'revenue' | 'orders' | 'customers';
 
 function getOrderTimestamp(o: Order): number {
   if (typeof o.createdAt === 'number') return o.createdAt;
@@ -326,6 +326,24 @@ export default function AdminAnalyticsPage() {
     return Array.from(bucketsMap.values()).sort((a, b) => a.key.localeCompare(b.key));
   }, [filteredOrders, chartGranularity, timeMode, dateRange, lang]);
 
+  // Customer Buckets (grouped by customer, sorted by total spent desc)
+  const customerBuckets = useMemo(() => {
+    const map = new Map<string, { key: string; label: string; email: string; revenue: number; orders: number }>();
+    filteredOrders.forEach((o) => {
+      const email = (o.customerEmail || '').trim().toLowerCase();
+      const name = (o.customerName || o.userName || '').trim();
+      const key = email || name || 'unknown';
+      const label = name || (email ? email.split('@')[0] : 'عميل');
+      const existing = map.get(key) || { key, label, email: o.customerEmail || '', revenue: 0, orders: 0 };
+      existing.revenue += getOrderAmount(o);
+      existing.orders += 1;
+      map.set(key, existing);
+    });
+    return Array.from(map.values()).sort((a, b) => b.revenue - a.revenue);
+  }, [filteredOrders]);
+
+  const activeChartBuckets = chartMetric === 'customers' ? customerBuckets : chartBuckets;
+
   // Top Products & Payment Methods Breakdown
   const topProducts = useMemo(() => {
     const map = new Map<string, { name: string; revenue: number; count: number }>();
@@ -376,9 +394,9 @@ export default function AdminAnalyticsPage() {
 
   // Chart geometry helpers
   const maxChartVal = useMemo(() => {
-    const vals = chartBuckets.map((b) => (chartMetric === 'revenue' ? b.revenue : b.orders));
+    const vals = activeChartBuckets.map((b) => (chartMetric === 'orders' ? b.orders : b.revenue));
     return Math.max(1, ...vals);
-  }, [chartBuckets, chartMetric]);
+  }, [activeChartBuckets, chartMetric]);
 
   const inputCls =
     'bg-[var(--admin-bg)] border border-[var(--admin-border)] text-[var(--admin-text)] text-xs sm:text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500 transition-colors';
@@ -969,7 +987,7 @@ export default function AdminAnalyticsPage() {
             <div className="flex items-center bg-[var(--admin-bg)] border border-[var(--admin-border)] rounded-xl p-0.5">
               <button
                 type="button"
-                onClick={() => setChartMetric('revenue')}
+                onClick={() => { setChartMetric('revenue'); setHoveredBucketIndex(null); }}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   chartMetric === 'revenue'
                     ? 'bg-amber-500 text-white shadow-2xs'
@@ -980,7 +998,7 @@ export default function AdminAnalyticsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setChartMetric('orders')}
+                onClick={() => { setChartMetric('orders'); setHoveredBucketIndex(null); }}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   chartMetric === 'orders'
                     ? 'bg-sky-500 text-white shadow-2xs'
@@ -988,6 +1006,17 @@ export default function AdminAnalyticsPage() {
                 }`}
               >
                 عدد الطلبات
+              </button>
+              <button
+                type="button"
+                onClick={() => { setChartMetric('customers'); setHoveredBucketIndex(null); }}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  chartMetric === 'customers'
+                    ? 'bg-purple-500 text-white shadow-2xs'
+                    : 'text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]'
+                }`}
+              >
+                العملاء ({customerBuckets.length})
               </button>
             </div>
 
@@ -1045,11 +1074,11 @@ export default function AdminAnalyticsPage() {
             dir="ltr"
             className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-lg px-2 py-1 text-xs font-mono text-[var(--admin-text)]"
           />
-          {hoveredBucketIndex !== null && chartBuckets[hoveredBucketIndex] && (
+          {hoveredBucketIndex !== null && activeChartBuckets[hoveredBucketIndex] && (
             <div className="mr-auto flex items-center gap-3 px-3 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 font-bold">
-              <span>📅 {chartBuckets[hoveredBucketIndex].label}</span>
-              <span>💰 {chartBuckets[hoveredBucketIndex].revenue.toLocaleString()} {currency}</span>
-              <span>📦 {chartBuckets[hoveredBucketIndex].orders} طلب</span>
+              <span>{chartMetric === 'customers' ? '👤' : '📅'} {activeChartBuckets[hoveredBucketIndex].label}</span>
+              <span>💰 {activeChartBuckets[hoveredBucketIndex].revenue.toLocaleString()} {currency}</span>
+              <span>📦 {activeChartBuckets[hoveredBucketIndex].orders} طلب</span>
             </div>
           )}
         </div>
@@ -1059,15 +1088,15 @@ export default function AdminAnalyticsPage() {
           <div className="h-64 flex items-center justify-center text-xs text-[var(--admin-text-muted)]">
             جاري تحميل البيانات...
           </div>
-        ) : chartBuckets.length === 0 ? (
+        ) : activeChartBuckets.length === 0 ? (
           <div className="h-64 flex items-center justify-center text-xs text-[var(--admin-text-muted)]">
             لا توجد بيانات مطابقة للفترة والفلاتر المحددة.
           </div>
         ) : chartType === 'bar' ? (
           <div className="w-full overflow-x-auto pb-2" dir="ltr">
             <div className="min-w-[540px] h-64 flex items-end gap-1.5 sm:gap-2 pt-8 pb-2 px-2 border-b border-[var(--admin-border)] relative">
-              {chartBuckets.map((b, idx) => {
-                const val = chartMetric === 'revenue' ? b.revenue : b.orders;
+              {activeChartBuckets.map((b, idx) => {
+                const val = chartMetric === 'orders' ? b.orders : b.revenue;
                 const heightPct = Math.max(val > 0 ? 6 : 2, Math.round((val / maxChartVal) * 100));
                 const isHovered = hoveredBucketIndex === idx;
                 return (
@@ -1075,7 +1104,18 @@ export default function AdminAnalyticsPage() {
                     key={b.key}
                     onMouseEnter={() => setHoveredBucketIndex(idx)}
                     onMouseLeave={() => setHoveredBucketIndex(null)}
-                    className="flex-1 min-w-[20px] h-full flex flex-col justify-end items-center group relative cursor-pointer"
+                    onClick={() => {
+                      if (chartMetric === 'customers') {
+                        const target = (b as any).email || b.label;
+                        setCustomerSearch((prev) => (prev === target ? '' : target));
+                      }
+                    }}
+                    className="flex-1 min-w-[28px] h-full flex flex-col justify-end items-center group relative cursor-pointer"
+                    title={
+                      chartMetric === 'customers'
+                        ? `${b.label} — ${b.revenue.toLocaleString()} ${currency} (${b.orders} طلب)`
+                        : `${b.label} — ${val.toLocaleString()}`
+                    }
                   >
                     {val > 0 && (
                       <span
@@ -1083,7 +1123,7 @@ export default function AdminAnalyticsPage() {
                           isHovered ? 'opacity-100 text-emerald-500' : 'opacity-70 text-[var(--admin-text-muted)]'
                         }`}
                       >
-                        {val >= 1000 && chartMetric === 'revenue'
+                        {val >= 1000 && chartMetric !== 'orders'
                           ? `${(val / 1000).toFixed(1)}k`
                           : val}
                       </span>
@@ -1095,12 +1135,14 @@ export default function AdminAnalyticsPage() {
                           ? 'bg-[var(--admin-border)]/40'
                           : isHovered
                           ? 'bg-emerald-400 shadow-md scale-x-105'
+                          : chartMetric === 'customers'
+                          ? 'bg-purple-500/85 hover:bg-purple-400'
                           : chartMetric === 'revenue'
                           ? 'bg-emerald-500/85 hover:bg-emerald-400'
                           : 'bg-sky-500/85 hover:bg-sky-400'
                       }`}
                     />
-                    <span className="text-[9px] text-[var(--admin-text-muted)] font-mono mt-1.5 truncate max-w-full">
+                    <span className="text-[9px] text-[var(--admin-text-muted)] font-mono mt-1.5 truncate max-w-[70px]">
                       {b.label}
                     </span>
                   </div>
@@ -1118,12 +1160,14 @@ export default function AdminAnalyticsPage() {
                 const padY = 20;
                 const innerW = w - padX * 2;
                 const innerH = h - padY * 2;
-                const pts = chartBuckets.map((b, i) => {
-                  const val = chartMetric === 'revenue' ? b.revenue : b.orders;
+                const lineStrokeColor =
+                  chartMetric === 'customers' ? '#a855f7' : chartMetric === 'revenue' ? '#10b981' : '#0ea5e9';
+                const pts = activeChartBuckets.map((b, i) => {
+                  const val = chartMetric === 'orders' ? b.orders : b.revenue;
                   const x =
-                    chartBuckets.length === 1
+                    activeChartBuckets.length === 1
                       ? w / 2
-                      : padX + (i / (chartBuckets.length - 1)) * innerW;
+                      : padX + (i / (activeChartBuckets.length - 1)) * innerW;
                   const y = padY + innerH - (val / maxChartVal) * innerH;
                   return { x, y, b, val };
                 });
@@ -1137,8 +1181,8 @@ export default function AdminAnalyticsPage() {
                   <svg viewBox={`0 0 ${w} ${h + 26}`} className="w-full h-full overflow-visible">
                     <defs>
                       <linearGradient id="analyticsAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={chartMetric === 'revenue' ? '#10b981' : '#0ea5e9'} stopOpacity="0.35" />
-                        <stop offset="100%" stopColor={chartMetric === 'revenue' ? '#10b981' : '#0ea5e9'} stopOpacity="0.0" />
+                        <stop offset="0%" stopColor={lineStrokeColor} stopOpacity="0.35" />
+                        <stop offset="100%" stopColor={lineStrokeColor} stopOpacity="0.0" />
                       </linearGradient>
                     </defs>
 
@@ -1164,7 +1208,7 @@ export default function AdminAnalyticsPage() {
                     {polylinePoints && (
                       <polyline
                         fill="none"
-                        stroke={chartMetric === 'revenue' ? '#10b981' : '#0ea5e9'}
+                        stroke={lineStrokeColor}
                         strokeWidth="3"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -1183,11 +1227,11 @@ export default function AdminAnalyticsPage() {
                           cx={p.x}
                           cy={p.y}
                           r={hoveredBucketIndex === idx ? 7 : 4}
-                          fill={chartMetric === 'revenue' ? '#10b981' : '#0ea5e9'}
+                          fill={lineStrokeColor}
                           stroke="#ffffff"
                           strokeWidth="2"
                         />
-                        {(chartBuckets.length <= 16 || idx % Math.ceil(chartBuckets.length / 12) === 0) && (
+                        {(activeChartBuckets.length <= 16 || idx % Math.ceil(activeChartBuckets.length / 12) === 0) && (
                           <text
                             x={p.x}
                             y={h + 16}
