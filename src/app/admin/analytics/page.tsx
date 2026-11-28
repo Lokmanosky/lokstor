@@ -436,6 +436,59 @@ export default function AdminAnalyticsPage() {
         </button>
       </div>
 
+      {/* KPI Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div className="bg-[var(--admin-card)] border border-emerald-500/30 rounded-2xl p-4 space-y-1.5 shadow-2xs">
+          <div className="flex items-center justify-between text-xs text-[var(--admin-text-muted)] font-semibold">
+            <span>إجمالي المبيعات</span>
+            <Wallet className="w-4 h-4 text-emerald-500" />
+          </div>
+          <div className="text-lg sm:text-xl font-black text-emerald-500 font-mono">
+            {summary.totalRevenue.toLocaleString()} {currency}
+          </div>
+        </div>
+
+        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-4 space-y-1.5 shadow-2xs">
+          <div className="flex items-center justify-between text-xs text-[var(--admin-text-muted)] font-semibold">
+            <span>عدد الطلبات</span>
+            <ShoppingBag className="w-4 h-4 text-sky-500" />
+          </div>
+          <div className="text-lg sm:text-xl font-black text-[var(--admin-text)] font-mono">
+            {summary.count.toLocaleString()}
+          </div>
+        </div>
+
+        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-4 space-y-1.5 shadow-2xs">
+          <div className="flex items-center justify-between text-xs text-[var(--admin-text-muted)] font-semibold">
+            <span>متوسط الطلب</span>
+            <TrendingUp className="w-4 h-4 text-purple-500" />
+          </div>
+          <div className="text-lg sm:text-xl font-black text-[var(--admin-text)] font-mono">
+            {summary.average.toLocaleString()} {currency}
+          </div>
+        </div>
+
+        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-4 space-y-1.5 shadow-2xs">
+          <div className="flex items-center justify-between text-xs text-[var(--admin-text-muted)] font-semibold">
+            <span>أعلى طلب</span>
+            <ArrowUpRight className="w-4 h-4 text-amber-500" />
+          </div>
+          <div className="text-lg sm:text-xl font-black text-amber-500 font-mono">
+            {summary.highest.toLocaleString()} {currency}
+          </div>
+        </div>
+
+        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-4 space-y-1.5 shadow-2xs col-span-2 lg:col-span-1">
+          <div className="flex items-center justify-between text-xs text-[var(--admin-text-muted)] font-semibold">
+            <span>أقل طلب</span>
+            <ArrowDownRight className="w-4 h-4 text-rose-500" />
+          </div>
+          <div className="text-lg sm:text-xl font-black text-[var(--admin-text)] font-mono">
+            {summary.lowest.toLocaleString()} {currency}
+          </div>
+        </div>
+      </div>
+
       {/* Filters Panel */}
       <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-5 shadow-xs">
         <div className="flex items-center gap-2 text-sm font-bold text-[var(--admin-text)]">
