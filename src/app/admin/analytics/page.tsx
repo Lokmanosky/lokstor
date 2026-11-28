@@ -22,6 +22,8 @@ import {
   Users,
   ArrowDownRight,
   ArrowUpRight,
+  Search,
+  X,
 } from 'lucide-react';
 
 type TimeFilterMode = 'today' | '7d' | 'monthly' | 'yearly' | 'custom' | 'all';
@@ -78,6 +80,8 @@ export default function AdminAnalyticsPage() {
 
   const [statusFilter, setStatusFilter] = useState<StatusFilterMode>('paid');
   const [paymentFilter, setPaymentFilter] = useState<string>('all');
+  const [operationSelect, setOperationSelect] = useState<string>('all');
+  const [operationSearch, setOperationSearch] = useState<string>('');
   const [sortBy, setSortBy] = useState<SortMode>('newest');
 
   // Chart controls
@@ -125,6 +129,15 @@ export default function AdminAnalyticsPage() {
       if (ts > 0) years.add(String(new Date(ts).getFullYear()));
     });
     return Array.from(years).sort((a, b) => Number(b) - Number(a));
+  }, [orders]);
+
+  const availableOperations = useMemo(() => {
+    const names = new Set<string>();
+    orders.forEach((o) => {
+      const name = (o.productName || '').trim();
+      if (name) names.add(name);
+    });
+    return Array.from(names).sort((a, b) => a.localeCompare(b, 'ar'));
   }, [orders]);
 
   // Compute active date boundaries [startTs, endTs]
@@ -182,6 +195,18 @@ export default function AdminAnalyticsPage() {
 
       if (paymentFilter !== 'all' && o.paymentMethod !== paymentFilter) return false;
 
+      const opName = (o.productName || '').trim();
+      const variantName = (o.selectedVariant?.name || '').trim();
+      if (operationSelect !== 'all' && opName !== operationSelect) return false;
+
+      if (operationSearch.trim()) {
+        const q = operationSearch.trim().toLowerCase();
+        const matchesOp =
+          opName.toLowerCase().includes(q) ||
+          variantName.toLowerCase().includes(q);
+        if (!matchesOp) return false;
+      }
+
       const amt = getOrderAmount(o);
       if (amountMode === 'lt' && amt >= threshold) return false;
       if (amountMode === 'gt' && amt <= threshold) return false;
@@ -197,7 +222,7 @@ export default function AdminAnalyticsPage() {
     });
 
     return list;
-  }, [orders, dateRange, statusFilter, paymentFilter, amountMode, amountThreshold, amountMin, amountMax, sortBy]);
+  }, [orders, dateRange, statusFilter, paymentFilter, operationSelect, operationSearch, amountMode, amountThreshold, amountMin, amountMax, sortBy]);
 
   // Summary KPIs
   const summary = useMemo(() => {
@@ -333,6 +358,8 @@ export default function AdminAnalyticsPage() {
     setAmountMax('10000');
     setStatusFilter('paid');
     setPaymentFilter('all');
+    setOperationSelect('all');
+    setOperationSearch('');
     setSortBy('newest');
     setChartGranularity('daily');
   };
@@ -545,7 +572,54 @@ export default function AdminAnalyticsPage() {
           </div>
         </div>
 
-        {/* 3. Status, Payment Method & Sort */}
+        {/* 3. Operation Name Filter (اسم العملية / المنتج) */}
+        <div className="pt-3 border-t border-[var(--admin-border)]/70 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold text-[var(--admin-text-muted)] block">
+              تصفية حسب اسم العملية / المنتج:
+            </label>
+            <select
+              value={operationSelect}
+              onChange={(e) => setOperationSelect(e.target.value)}
+              className={`${inputCls} w-full font-semibold`}
+            >
+              <option value="all">جميع العمليات ({availableOperations.length})</option>
+              {availableOperations.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold text-[var(--admin-text-muted)] block">
+              بحث سريع باسم العملية أو الباقة:
+            </label>
+            <div className="relative">
+              <Search className="w-4 h-4 text-[var(--admin-text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={operationSearch}
+                onChange={(e) => setOperationSearch(e.target.value)}
+                placeholder="مثال: ببجي، RedotPay، Gemini، 80 CP..."
+                className={`${inputCls} w-full pr-9 pl-8`}
+              />
+              {operationSearch && (
+                <button
+                  type="button"
+                  onClick={() => setOperationSearch('')}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--admin-text-muted)] hover:text-[var(--admin-text)] cursor-pointer"
+                  title="مسح البحث"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 4. Status, Payment Method & Sort */}
         <div className="pt-3 border-t border-[var(--admin-border)]/70 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1">
             <label className="text-[11px] font-bold text-[var(--admin-text-muted)] block">حالة الطلبات:</label>
@@ -940,7 +1014,15 @@ export default function AdminAnalyticsPage() {
           ) : (
             <div className="space-y-3">
               {topProducts.map((p, i) => (
-                <div key={i} className="space-y-1">
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setOperationSelect((prev) => (prev === p.name ? 'all' : p.name))}
+                  className={`w-full text-right space-y-1 p-1.5 -mx-1.5 rounded-xl transition-colors cursor-pointer ${
+                    operationSelect === p.name ? 'bg-emerald-500/10 ring-1 ring-emerald-500/30' : 'hover:bg-[var(--admin-hover)]'
+                  }`}
+                  title="اضغط لعرض إحصائيات هذه العملية فقط"
+                >
                   <div className="flex items-center justify-between text-xs font-semibold">
                     <span className="text-[var(--admin-text)] truncate max-w-[60%]">{p.name}</span>
                     <span className="text-emerald-500 font-mono">
@@ -955,7 +1037,7 @@ export default function AdminAnalyticsPage() {
                       }}
                     />
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           )}
