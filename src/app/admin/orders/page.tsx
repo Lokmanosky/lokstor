@@ -78,6 +78,7 @@ export default function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'paid' | 'pending' | 'pending_manual_review' | 'failed'>('ALL');
   const [paymentFilter, setPaymentFilter] = useState<'ALL' | 'chargily' | 'oneclick' | 'redotpay' | 'binance'>('ALL');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'highest' | 'lowest' | 'most_repeated'>('newest');
+  const [mergeDuplicates, setMergeDuplicates] = useState(false);
 
   // Synced top & bottom horizontal scrollbars for the orders table
   const topScrollRef = useRef<HTMLDivElement>(null);
@@ -110,7 +111,7 @@ export default function OrdersPage() {
     observer.observe(tableRef.current);
     if (tableScrollRef.current) observer.observe(tableScrollRef.current);
     return () => observer.disconnect();
-  }, [orders.length, statusFilter, paymentFilter, searchQuery, sortBy]);
+  }, [orders.length, statusFilter, paymentFilter, searchQuery, sortBy, mergeDuplicates]);
 
   // Bulk Selection States
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
@@ -758,7 +759,7 @@ export default function OrdersPage() {
   }, [orders]);
 
   // Filtered & Sorted orders
-  const filteredOrders = useMemo(() => {
+  const baseFilteredOrders = useMemo(() => {
     let result = [...orders];
 
     // 1. Status Filter
@@ -829,15 +830,28 @@ export default function OrdersPage() {
     return result;
   }, [orders, statusFilter, paymentFilter, searchQuery, sortBy]);
 
-  // Count repeated emails in current filtered orders to highlight duplicates
+  // Count repeated emails in current filtered orders (before merging) to highlight duplicates
   const filteredEmailCounts = useMemo(() => {
     const counts: Record<string, number> = {};
-    filteredOrders.forEach(o => {
+    baseFilteredOrders.forEach(o => {
       const em = (o.customerEmail || '').trim().toLowerCase();
       if (em) counts[em] = (counts[em] || 0) + 1;
     });
     return counts;
-  }, [filteredOrders]);
+  }, [baseFilteredOrders]);
+
+  // Optionally merge/deduplicate repeated orders sharing the same customerEmail
+  const filteredOrders = useMemo(() => {
+    if (!mergeDuplicates) return baseFilteredOrders;
+    const seenEmails = new Set<string>();
+    return baseFilteredOrders.filter(o => {
+      const em = (o.customerEmail || '').trim().toLowerCase();
+      if (!em) return true;
+      if (seenEmails.has(em)) return false;
+      seenEmails.add(em);
+      return true;
+    });
+  }, [baseFilteredOrders, mergeDuplicates]);
 
   // Automatically prune selected IDs that are no longer in filteredOrders (e.g. cancelled/completed/filtered out)
   useEffect(() => {
@@ -849,13 +863,14 @@ export default function OrdersPage() {
     });
   }, [filteredOrders]);
 
-  const hasActiveFilters = statusFilter !== 'ALL' || paymentFilter !== 'ALL' || searchQuery.trim() !== '' || sortBy !== 'newest';
+  const hasActiveFilters = statusFilter !== 'ALL' || paymentFilter !== 'ALL' || searchQuery.trim() !== '' || sortBy !== 'newest' || mergeDuplicates;
 
   const resetFilters = () => {
     setStatusFilter('ALL');
     setPaymentFilter('ALL');
     setSearchQuery('');
     setSortBy('newest');
+    setMergeDuplicates(false);
     setSelectedOrderIds([]);
   };
 
@@ -1082,7 +1097,7 @@ export default function OrdersPage() {
 
         {/* Filter Summary & Reset Action */}
         <div className="flex items-center justify-between text-[11px] text-[var(--admin-text-muted)] pt-1.5 border-t border-[var(--admin-border)]">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span>
               عرض <strong className="text-[var(--admin-text)] font-bold">{filteredOrders.length}</strong> من أصل {orders.length} طلب
             </span>
@@ -1103,6 +1118,23 @@ export default function OrdersPage() {
                 <span>تحديد كل الطلبات ({filteredOrders.length})</span>
               )}
             </button>
+            <span className="text-[var(--admin-border)] opacity-60">|</span>
+            <label
+              className={`inline-flex items-center gap-1.5 cursor-pointer select-none font-bold transition-colors px-2 py-0.5 rounded-md border ${
+                mergeDuplicates
+                  ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/40'
+                  : 'border-transparent hover:bg-[var(--admin-bg)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]'
+              }`}
+              title="دمج الطلبات المتكررة لنفس الإيميل في صف واحد أو تركها مفصولة"
+            >
+              <input
+                type="checkbox"
+                checked={mergeDuplicates}
+                onChange={(e) => setMergeDuplicates(e.target.checked)}
+                className="w-3.5 h-3.5 rounded border-[var(--admin-border)] text-indigo-600 focus:ring-indigo-500 cursor-pointer accent-indigo-600"
+              />
+              <span>دمج التكرارات</span>
+            </label>
           </div>
 
           {hasActiveFilters && (
