@@ -44,6 +44,13 @@ function getOrderAmount(o: Order): number {
   return Number(o.amount || o.productPrice || 0) || 0;
 }
 
+function getOrderPaymentMethod(o: Order): 'chargily' | 'oneclick' | 'redotpay' | 'binance' {
+  if (o.paymentMethod === 'oneclick' || o.oneclickPaymentRef) return 'oneclick';
+  if (o.paymentMethod === 'redotpay' || o.redotpayId) return 'redotpay';
+  if (o.paymentMethod === 'binance' || o.binanceUid) return 'binance';
+  return 'chargily';
+}
+
 function formatDateInput(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -194,7 +201,7 @@ export default function AdminAnalyticsPage() {
         if (statusFilter === 'failed' && o.status !== 'failed') return false;
       }
 
-      if (paymentFilter !== 'all' && o.paymentMethod !== paymentFilter) return false;
+      if (paymentFilter !== 'all' && getOrderPaymentMethod(o) !== paymentFilter) return false;
 
       const opName = (o.productName || '').trim();
       const variantName = (o.selectedVariant?.name || '').trim();
@@ -367,7 +374,7 @@ export default function AdminAnalyticsPage() {
       { id: 'binance', label: 'Binance Pay', color: 'bg-amber-500' },
     ];
     return methods.map((m) => {
-      const matching = filteredOrders.filter((o) => o.paymentMethod === m.id);
+      const matching = filteredOrders.filter((o) => getOrderPaymentMethod(o) === m.id);
       const revenue = matching.reduce((acc, o) => acc + getOrderAmount(o), 0);
       return { ...m, count: matching.length, revenue };
     });
@@ -917,7 +924,7 @@ export default function AdminAnalyticsPage() {
                         {o.customerName || o.userName || o.customerEmail}
                       </td>
                       <td className="px-4 py-3 text-xs font-mono uppercase text-[var(--admin-text-muted)]">
-                        {o.paymentMethod || 'chargily'}
+                        {getOrderPaymentMethod(o)}
                       </td>
                       <td className="px-4 py-3 font-mono font-bold text-emerald-500">
                         {getOrderAmount(o).toLocaleString()} {currency}
