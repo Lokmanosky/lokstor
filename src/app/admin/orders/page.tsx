@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { db, auth } from '@/lib/firebase';
 import { collection, onSnapshot, doc, getDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { Order } from '@/types';
@@ -78,6 +78,39 @@ export default function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'paid' | 'pending' | 'pending_manual_review' | 'failed'>('ALL');
   const [paymentFilter, setPaymentFilter] = useState<'ALL' | 'chargily' | 'oneclick' | 'redotpay' | 'binance'>('ALL');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'highest' | 'lowest' | 'most_repeated'>('newest');
+
+  // Synced top & bottom horizontal scrollbars for the orders table
+  const topScrollRef = useRef<HTMLDivElement>(null);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const isSyncingScrollRef = useRef(false);
+  const [tableScrollWidth, setTableScrollWidth] = useState(0);
+
+  const syncHorizontalScroll = (source: 'top' | 'bottom') => {
+    if (isSyncingScrollRef.current) return;
+    const srcEl = source === 'top' ? topScrollRef.current : tableScrollRef.current;
+    const dstEl = source === 'top' ? tableScrollRef.current : topScrollRef.current;
+    if (!srcEl || !dstEl) return;
+    isSyncingScrollRef.current = true;
+    dstEl.scrollLeft = srcEl.scrollLeft;
+    requestAnimationFrame(() => {
+      isSyncingScrollRef.current = false;
+    });
+  };
+
+  useEffect(() => {
+    const updateWidth = () => {
+      if (tableRef.current) {
+        setTableScrollWidth(tableRef.current.scrollWidth);
+      }
+    };
+    updateWidth();
+    if (typeof ResizeObserver === 'undefined' || !tableRef.current) return;
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(tableRef.current);
+    if (tableScrollRef.current) observer.observe(tableScrollRef.current);
+    return () => observer.disconnect();
+  }, [orders.length, statusFilter, paymentFilter, searchQuery, sortBy]);
 
   // Bulk Selection States
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
@@ -1185,8 +1218,20 @@ export default function OrdersPage() {
 
       {/* ── 3. ORDERS TABLE (WITH SELECTION & NUMBERING) ─────────────────── */}
       <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-xl shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-right">
+        {/* Top synced horizontal scrollbar */}
+        <div
+          ref={topScrollRef}
+          onScroll={() => syncHorizontalScroll('top')}
+          className="overflow-x-auto border-b border-[var(--admin-border)] bg-[var(--admin-bg)]/40"
+        >
+          <div style={{ width: tableScrollWidth || '100%', height: '1px' }} />
+        </div>
+        <div
+          ref={tableScrollRef}
+          onScroll={() => syncHorizontalScroll('bottom')}
+          className="overflow-x-auto"
+        >
+          <table ref={tableRef} className="w-full text-xs text-right">
             <thead className="bg-[var(--admin-bg)] text-[var(--admin-text-muted)] border-b border-[var(--admin-border)] select-none">
               <tr>
                 {/* Select All Checkbox */}
