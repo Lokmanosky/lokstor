@@ -1,14 +1,9 @@
 /**
  * ============================================================================
- * ⚠️ مؤقت: نظام إرسال الإيميلات الحالي (Gmail SMTP)
+ * نظام إرسال الإيميلات: Resend (الأساسي عبر الدومين الموثّق) + Gmail SMTP (احتياط)
  * ============================================================================
- * يتم حالياً استخدام بريد Gmail العادي عبر مكتبة Nodemailer كحل مؤقت بدلاً من Resend.
- * هذا الحل لتفادي مشكلة "الفشل الصامت" في Resend لعدم وجود دومين خاص بالمتجر.
- *
- * 🛑 تحذير هام للمستقبل:
- * Gmail يسمح بإرسال 500 إيميل يومياً كحد أقصى.
- * عندما يكبر المتجر وتزيد الطلبات، يجب شراء دومين خاص (Domain)
- * والعودة لاستخدام خدمات الإرسال الاحترافية مثل Resend لضمان عدم توقف الإرسال.
+ * يستخدم Resend API تلقائياً عند توفر RESEND_API_KEY في متغيرات البيئة،
+ * ويعود تلقائياً إلى Nodemailer (Gmail SMTP) إذا لم يكن المفتاح مضبوطاً.
  */
 import nodemailer from 'nodemailer';
 import { adminDb } from '@/lib/firebase-admin';
@@ -38,8 +33,68 @@ export interface OrderEmailData {
   downloadUrl?: string;
 }
 
-// Nodemailer transporter initialization
+function htmlToPlainText(html: string): string {
+  return html
+    .replace(/<head[\s\S]*?<\/head>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|tr|h[1-6]|li)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+function getReplyToEmail(): string | undefined {
+  const candidate = (
+    process.env.EMAIL_REPLY_TO ||
+    process.env.ADMIN_NOTIFICATION_EMAIL ||
+    process.env.GMAIL_USER ||
+    ''
+  ).trim();
+  return candidate && candidate.includes('@') ? candidate : undefined;
+}
+
+// Unified email transport: Resend API first, Nodemailer Gmail SMTP as fallback
 function getTransporter() {
+  const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
+  if (resendApiKey) {
+    return {
+      sendMail: async (mail: { from: string; to: string; subject: string; html: string }) => {
+        const replyTo = getReplyToEmail();
+        const text = htmlToPlainText(mail.html);
+        const res = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: mail.from,
+            to: [mail.to],
+            subject: mail.subject,
+            html: mail.html,
+            text,
+            ...(replyTo ? { reply_to: replyTo } : {}),
+          }),
+        });
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`Resend API error (${res.status}): ${errText}`);
+        }
+
+        return res.json();
+      },
+    };
+  }
+
   const user = (process.env.GMAIL_USER || '').trim();
   const pass = (process.env.GMAIL_APP_PASSWORD || '').trim();
 
@@ -47,13 +102,25 @@ function getTransporter() {
     return null;
   }
 
-  return nodemailer.createTransport({
+  const smtpTransporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
       user,
       pass,
     },
   });
+
+  return {
+    sendMail: async (mail: { from: string; to: string; subject: string; html: string }) => {
+      const replyTo = getReplyToEmail();
+      const text = htmlToPlainText(mail.html);
+      return smtpTransporter.sendMail({
+        ...mail,
+        text,
+        ...(replyTo ? { replyTo } : {}),
+      });
+    },
+  };
 }
 
 export async function getAdminNotificationEmail(): Promise<string> {
@@ -81,7 +148,10 @@ export async function getAdminNotificationEmail(): Promise<string> {
 }
 
 function getSenderEmail(): string {
-  return (process.env.EMAIL_FROM || `Lokstor <${process.env.GMAIL_USER}>`).trim();
+  const envFrom = (process.env.EMAIL_FROM || '').trim();
+  if (envFrom) return envFrom;
+  const gmailUser = (process.env.GMAIL_USER || '').trim();
+  return gmailUser ? `Lokstor <${gmailUser}>` : 'Lokstor <orders@mail.loktech.store>';
 }
 
 function getBaseUrl(): string {
@@ -607,7 +677,7 @@ export async function sendOrderPaidEmails(params: {
   const sendToAdminPromise = transporter.sendMail({
     from: sender,
     to: adminEmail,
-    subject: `[Lokstor] 💰 دفع جديد ناجح: طلب #${shortId} (${formatDzd(paidAmount)} د.ج)`,
+    subject: `Lokstor - دفع جديد ناجح: طلب #${shortId} (${formatDzd(paidAmount)} د.ج)`,
     html: renderAdminOrderPaidHtml({
       order,
       paidAmount,
@@ -623,7 +693,7 @@ export async function sendOrderPaidEmails(params: {
     ? transporter.sendMail({
         from: sender,
         to: customerEmail,
-        subject: `[Lokstor] تم تأكيد طلبك بنجاح - #${shortId}`,
+        subject: `Lokstor - تأكيد الطلب #${shortId}`,
         html: renderCustomerOrderPaidHtml({
           order,
           paidAmount,
@@ -688,7 +758,7 @@ export async function sendManualPaymentAdminEmail(params: {
     await transporter.sendMail({
       from: sender,
       to: adminEmail,
-      subject: `[Lokstor] 🔍 مراجعة دفع يدوي مطلوبة: ${methodTitle} - طلب #${shortId}`,
+      subject: `Lokstor - مراجعة دفع يدوي: ${methodTitle} - طلب #${shortId}`,
       html: renderAdminManualPaymentReviewHtml({
         order,
         paymentMethod,
@@ -710,7 +780,7 @@ export async function sendDeliveryEmail(params: { to: string; link: string; prod
   if (!transporter) return false;
   const sender = getSenderEmail();
   const shortId = params.orderId ? params.orderId.replace('ord_', '').slice(0, 8).toUpperCase() : '';
-  const subject = params.orderId ? `[Lokstor] تم تسليم طلبك رقم #${shortId}` : `[Lokstor] تسليم طلبك`;
+  const subject = params.orderId ? `Lokstor - تم تسليم طلبك #${shortId}` : `Lokstor - تسليم طلبك`;
   
   const html = `
 <!DOCTYPE html>
@@ -914,7 +984,7 @@ export async function sendOrderCancelledCustomerEmail(params: {
     await transporter.sendMail({
       from: sender,
       to: customerEmail,
-      subject: `[Lokstor] إشعار بإلغاء طلبك #${shortId}`,
+      subject: `Lokstor - إشعار بإلغاء الطلب #${shortId}`,
       html: renderCustomerOrderCancelledHtml({
         order,
         reason,
@@ -1082,7 +1152,7 @@ export async function sendPaymentReminderCustomerEmail(params: {
     await transporter.sendMail({
       from: sender,
       to: customerEmail,
-      subject: `[Lokstor] ⏳ تذكير: طلبك #${shortId} بانتظار استكمال الدفع`,
+      subject: `Lokstor - تذكير باستكمال الدفع للطلب #${shortId}`,
       html: renderCustomerPaymentReminderHtml({
         order,
         checkoutUrl: checkoutUrl || `${baseUrl}/checkout/${order.id}`,
@@ -1258,7 +1328,7 @@ export async function sendMultipleOrdersReminderCustomerEmail(params: {
     await transporter.sendMail({
       from: sender,
       to: cleanEmail,
-      subject: `[Lokstor] ⏳ تذكير: لديك ${orders.length} طلبات بانتظار استكمال الدفع`,
+      subject: `Lokstor - تذكير باستكمال الدفع (${orders.length} طلبات)`,
       html: renderCustomerMultipleOrdersReminderHtml({
         customerName,
         customerEmail: cleanEmail,
