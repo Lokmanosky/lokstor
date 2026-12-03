@@ -415,23 +415,23 @@ export default function RedotpayPromoClient() {
 
       <div className="max-w-4xl mx-auto space-y-12">
         {/* Breadcrumb & Navigation */}
-        <div className="flex items-center justify-between gap-3 flex-wrap text-xs text-[var(--store-text-muted)] font-semibold">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 text-xs text-[var(--store-text-muted)] font-semibold">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <Link
               href="/"
-              className="hover:text-[var(--store-primary)] transition-colors flex items-center gap-1"
+              className="hover:text-[var(--store-primary)] transition-colors flex items-center gap-1 shrink-0"
             >
               <BackArrow className="w-3.5 h-3.5" />
               <span>{c.breadcrumbHome}</span>
             </Link>
-            <span>/</span>
-            <span className="text-[var(--store-primary)] font-bold">{c.breadcrumbCurrent}</span>
+            <span className="shrink-0">/</span>
+            <span className="text-[var(--store-primary)] font-bold truncate">{c.breadcrumbCurrent}</span>
           </div>
 
           <button
             type="button"
             onClick={handleSharePage}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition-all cursor-pointer active:scale-95 ${
+            className={`shrink-0 inline-flex items-center justify-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-full border text-xs font-bold transition-all cursor-pointer active:scale-95 ${
               shareCopied
                 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/40'
                 : 'bg-[var(--store-card)] text-[var(--store-text)] border-[var(--store-border)] hover:border-emerald-500/50 hover:text-emerald-600 dark:hover:text-emerald-400 shadow-xs'
@@ -442,12 +442,12 @@ export default function RedotpayPromoClient() {
             {shareCopied ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-500" />
-                <span>{c.shareCopied}</span>
+                <span className="hidden sm:inline">{c.shareCopied}</span>
               </>
             ) : (
               <>
                 <Share2 className="w-3.5 h-3.5" />
-                <span>{c.shareBtn}</span>
+                <span className="hidden sm:inline">{c.shareBtn}</span>
               </>
             )}
           </button>
