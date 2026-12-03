@@ -45,6 +45,7 @@ export default function AdminVisitorsPage() {
     totalVisits: number;
     uniqueVisitors: number;
     redotpayVisits: number;
+    redotpayUniqueVisitors: number;
     devices: Record<string, number>;
     countries: Record<string, number>;
     cities: Record<string, number>;
@@ -52,6 +53,7 @@ export default function AdminVisitorsPage() {
     totalVisits: 0,
     uniqueVisitors: 0,
     redotpayVisits: 0,
+    redotpayUniqueVisitors: 0,
     devices: {},
     countries: {},
     cities: {},
@@ -66,6 +68,7 @@ export default function AdminVisitorsPage() {
           totalVisits: data?.totalVisits || 0,
           uniqueVisitors: data?.uniqueVisitors || 0,
           redotpayVisits: data?.redotpayVisits || 0,
+          redotpayUniqueVisitors: data?.redotpayUniqueVisitors || 0,
           devices: (data?.devices as Record<string, number>) || {},
           countries: (data?.countries as Record<string, number>) || {},
           cities: (data?.cities as Record<string, number>) || {},
@@ -183,14 +186,25 @@ export default function AdminVisitorsPage() {
           </p>
         </div>
 
-        <div className="bg-emerald-500/5 border border-emerald-500/30 rounded-2xl p-4 space-y-1.5">
+        <div className="bg-emerald-500/5 border border-emerald-500/30 rounded-2xl p-4 space-y-2">
           <div className="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-bold">
             <span>صفحة كود RedotPay</span>
             <CreditCard className="w-4 h-4 text-emerald-500" />
           </div>
-          <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-            {visitStats.redotpayVisits.toLocaleString()}
-          </p>
+          <div className="grid grid-cols-2 gap-2 pt-0.5">
+            <div>
+              <span className="text-[10px] text-[var(--admin-text-muted)] block">إجمالي (مع التكرار)</span>
+              <p className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
+                {visitStats.redotpayVisits.toLocaleString()}
+              </p>
+            </div>
+            <div className="border-r border-emerald-500/20 pr-2">
+              <span className="text-[10px] text-[var(--admin-text-muted)] block">فريد</span>
+              <p className="text-xl font-black text-[var(--admin-text)] font-mono">
+                {visitStats.redotpayUniqueVisitors.toLocaleString()}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 

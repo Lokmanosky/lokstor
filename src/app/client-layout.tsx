@@ -1578,7 +1578,7 @@ export function ClientLayout({ children }: { children: ReactNode }) {
 
     // --- FIX: Use sessionStorage to ensure we count ONCE per browser tab/session
     // This also prevents React StrictMode double-invocation or page refreshes from counting twice
-    const SESSION_KEY = 'lokstor_analytics_done';
+    const SESSION_KEY = 'lokstor_analytics_done_v2';
     if (sessionStorage.getItem(SESSION_KEY)) {
       sendPresencePing();
       const interval = setInterval(sendPresencePing, 30000);
@@ -1587,8 +1587,17 @@ export function ClientLayout({ children }: { children: ReactNode }) {
     sessionStorage.setItem(SESSION_KEY, 'true');
 
     const initialPath = window.location.pathname || '/';
+    let isUniqueRedotpayOnMount = false;
     if (initialPath === '/redotpay-promo-code') {
-      sessionStorage.setItem('lokstor_redotpay_visit_done', 'true');
+      sessionStorage.setItem('lokstor_redotpay_mount_handled', '1');
+      try {
+        if (!localStorage.getItem('lokstor_redotpay_unique')) {
+          localStorage.setItem('lokstor_redotpay_unique', '1');
+          isUniqueRedotpayOnMount = true;
+        }
+      } catch {
+        isUniqueRedotpayOnMount = true;
+      }
     }
 
     // Initial visit ping
@@ -1596,7 +1605,13 @@ export function ClientLayout({ children }: { children: ReactNode }) {
       fetch(`/api/analytics/presence?action=visit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ visitorId, isNewVisitor, isAdmin: Boolean(isAdmin), path: initialPath })
+        body: JSON.stringify({
+          visitorId,
+          isNewVisitor,
+          isAdmin: Boolean(isAdmin),
+          path: initialPath,
+          isUniqueRedotpay: isUniqueRedotpayOnMount,
+        })
       }).catch(() => {});
 
     sendInitialPing();
@@ -1607,13 +1622,24 @@ export function ClientLayout({ children }: { children: ReactNode }) {
     };
   }, [isAdmin]);
 
-  // Track dedicated RedotPay promo page visits once per tab session
+  // Track every RedotPay promo page visit (total repeatable + unique per visitor)
   useEffect(() => {
     if (pathname !== '/redotpay-promo-code') return;
     if (typeof navigator !== 'undefined' && (navigator as Navigator & { webdriver?: boolean }).webdriver) return;
-    const REDOTPAY_KEY = 'lokstor_redotpay_visit_done';
-    if (sessionStorage.getItem(REDOTPAY_KEY)) return;
-    sessionStorage.setItem(REDOTPAY_KEY, 'true');
+    if (sessionStorage.getItem('lokstor_redotpay_mount_handled')) {
+      sessionStorage.removeItem('lokstor_redotpay_mount_handled');
+      return;
+    }
+
+    let isUniqueRedotpay = false;
+    try {
+      if (!localStorage.getItem('lokstor_redotpay_unique')) {
+        localStorage.setItem('lokstor_redotpay_unique', '1');
+        isUniqueRedotpay = true;
+      }
+    } catch {
+      isUniqueRedotpay = false;
+    }
 
     let visitorId = 'unknown';
     try {
@@ -1624,7 +1650,7 @@ export function ClientLayout({ children }: { children: ReactNode }) {
     fetch(`/api/analytics/presence?action=page_visit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ visitorId, path: '/redotpay-promo-code' }),
+      body: JSON.stringify({ visitorId, path: '/redotpay-promo-code', isUniqueRedotpay }),
     }).catch(() => {});
   }, [pathname]);
 

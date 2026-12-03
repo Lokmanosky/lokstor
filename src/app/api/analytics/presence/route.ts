@@ -95,6 +95,7 @@ export async function POST(req: NextRequest) {
     const visitorId = parsedBody.visitorId;
     const isNewVisitor = Boolean(parsedBody.isNewVisitor);
     const isAdminVisitor = Boolean(parsedBody.isAdmin);
+    const isUniqueRedotpay = Boolean(parsedBody.isUniqueRedotpay);
     const visitPath = typeof parsedBody.path === 'string' ? parsedBody.path.slice(0, 120) : '';
 
     if (!visitorId || typeof visitorId !== 'string' || visitorId.length > 100) {
@@ -134,11 +135,20 @@ export async function POST(req: NextRequest) {
         }
         if (visitPath === '/redotpay-promo-code') {
           updatePayload.redotpayVisits = FieldValue.increment(1);
+          if (isUniqueRedotpay) {
+            updatePayload.redotpayUniqueVisitors = FieldValue.increment(1);
+          }
         }
         await statsRef.set(updatePayload, { merge: true });
       } else if (action === 'page_visit' && visitPath === '/redotpay-promo-code') {
         const statsRef = adminDb.collection('analytics').doc('global');
-        await statsRef.set({ redotpayVisits: FieldValue.increment(1) }, { merge: true });
+        const pagePayload: Record<string, any> = {
+          redotpayVisits: FieldValue.increment(1),
+        };
+        if (isUniqueRedotpay) {
+          pagePayload.redotpayUniqueVisitors = FieldValue.increment(1);
+        }
+        await statsRef.set(pagePayload, { merge: true });
       }
     }
 
