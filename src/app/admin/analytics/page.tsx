@@ -89,6 +89,7 @@ export default function AdminAnalyticsPage() {
     countries: {},
     cities: {},
   });
+  const [activeVisitors, setActiveVisitors] = useState<Array<{ id: string; device?: string; country?: string; city?: string }>>([]);
   const [loading, setLoading] = useState(true);
 
   // Filters
@@ -138,9 +139,27 @@ export default function AdminAnalyticsPage() {
       }
     });
 
+    const unsubPresence = onSnapshot(collection(db, 'active_users'), (snap) => {
+      const cutoff = Date.now() - 60000;
+      const list: Array<{ id: string; device?: string; country?: string; city?: string }> = [];
+      snap.forEach((d) => {
+        const data = d.data();
+        if (Number(data?.lastActive || 0) >= cutoff) {
+          list.push({
+            id: d.id,
+            device: data?.device,
+            country: data?.country,
+            city: data?.city,
+          });
+        }
+      });
+      setActiveVisitors(list);
+    });
+
     return () => {
       unsubOrders();
       unsubAnalytics();
+      unsubPresence();
     };
   }, []);
 
@@ -583,10 +602,16 @@ export default function AdminAnalyticsPage() {
 
         {/* Global Traffic Stats */}
         <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
-          <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-            <Eye className="w-4 h-4 text-purple-500" />
-            <span>إحصائيات الزيارات العامة</span>
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+              <Eye className="w-4 h-4 text-purple-500" />
+              <span>إحصائيات الزيارات العامة</span>
+            </h3>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/25">
+              <span className={`w-1.5 h-1.5 rounded-full ${activeVisitors.length > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+              <span>متصل الآن: {activeVisitors.length}</span>
+            </span>
+          </div>
           <div className="grid grid-cols-3 gap-2.5">
             <div className="p-3 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
               <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
@@ -609,13 +634,27 @@ export default function AdminAnalyticsPage() {
             <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/25 space-y-1">
               <span className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-bold">
                 <CreditCard className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">صفحة RedotPay</span>
+                <span className="truncate">ريدوت باي</span>
               </span>
               <p className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono">
                 {visitStats.redotpayVisits.toLocaleString()}
               </p>
             </div>
           </div>
+
+          {activeVisitors.some(v => v.device || v.country || v.city) && (
+            <div className="flex flex-wrap gap-1.5">
+              {activeVisitors.map((v) => (
+                <span
+                  key={v.id}
+                  className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[var(--admin-bg)] border border-[var(--admin-border)] text-[var(--admin-text-muted)]"
+                >
+                  <span>{v.device === 'mobile' ? '📱' : '💻'}</span>
+                  <span dir="ltr">{v.city || v.country || '—'}</span>
+                </span>
+              ))}
+            </div>
+          )}
 
           {/* Device Breakdown (Mobile vs Desktop) */}
           {(() => {

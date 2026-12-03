@@ -103,14 +103,20 @@ export async function POST(req: NextRequest) {
         const statsRef = adminDb.collection('analytics').doc('global');
         const updatePayload: Record<string, any> = {
           totalVisits: FieldValue.increment(1),
-          [`devices.${device}`]: FieldValue.increment(1),
-          [`countries.${sanitizeFieldKey(country)}`]: FieldValue.increment(1),
+          devices: {
+            [device]: FieldValue.increment(1),
+          },
+          countries: {
+            [sanitizeFieldKey(country)]: FieldValue.increment(1),
+          },
         };
         if (isNewVisitor) {
           updatePayload.uniqueVisitors = FieldValue.increment(1);
         }
         if (cityLabel) {
-          updatePayload[`cities.${sanitizeFieldKey(cityLabel)}`] = FieldValue.increment(1);
+          updatePayload.cities = {
+            [sanitizeFieldKey(cityLabel)]: FieldValue.increment(1),
+          };
         }
         if (visitPath === '/redotpay-promo-code') {
           updatePayload.redotpayVisits = FieldValue.increment(1);
