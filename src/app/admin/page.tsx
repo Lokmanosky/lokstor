@@ -102,9 +102,9 @@ export default function AdminOverview() {
     { title: t('admin.todaySales'), value: `${stats.todaySales.toLocaleString()} ${currency}`, icon: TrendingUp, borderColor: 'border-amber-500/40', textColor: 'text-amber-500', href: '/admin/orders' },
     { title: t('admin.totalOrders'), value: stats.totalOrders.toString(), icon: ShoppingBag, borderColor: 'border-teal-500/40', textColor: 'text-teal-500', href: '/admin/orders' },
     { title: t('admin.pendingOrders'), value: stats.pendingOrders.toString(), icon: Clock, alert: stats.pendingOrders > 0, borderColor: 'border-rose-500/40', textColor: 'text-rose-500', href: '/admin/abandoned' },
-    { title: t('admin.activeNow'), value: activeUsersCount.toString(), icon: Activity, alert: activeUsersCount > 0, borderColor: 'border-blue-500/40', textColor: 'text-blue-500', href: '/admin/analytics' },
-    { title: t('admin.totalVisits'), value: stats.totalVisits.toString(), icon: Eye, borderColor: 'border-indigo-500/40', textColor: 'text-indigo-500', href: '/admin/analytics' },
-    { title: t('admin.uniqueVisitors'), value: stats.uniqueVisitors.toString(), icon: Users, borderColor: 'border-purple-500/40', textColor: 'text-purple-500', href: '/admin/analytics' },
+    { title: t('admin.activeNow'), value: activeUsersCount.toString(), icon: Activity, alert: activeUsersCount > 0, borderColor: 'border-blue-500/40', textColor: 'text-blue-500', href: '/admin/visitors' },
+    { title: t('admin.totalVisits'), value: stats.totalVisits.toString(), icon: Eye, borderColor: 'border-indigo-500/40', textColor: 'text-indigo-500', href: '/admin/visitors' },
+    { title: t('admin.uniqueVisitors'), value: stats.uniqueVisitors.toString(), icon: Users, borderColor: 'border-purple-500/40', textColor: 'text-purple-500', href: '/admin/visitors' },
   ];
 
   return (
