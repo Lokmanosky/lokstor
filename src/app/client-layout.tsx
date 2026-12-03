@@ -1537,8 +1537,7 @@ export function ClientLayout({ children }: { children: ReactNode }) {
   const isAdmin = pathname?.startsWith('/admin');
 
   useEffect(() => {
-    // Do not track admin dashboard visits or automated browsers/bots
-    if (isAdmin) return;
+    // Do not track automated browsers/bots
     if (typeof navigator !== 'undefined') {
       if ((navigator as Navigator & { webdriver?: boolean }).webdriver) return;
       if (/bot|crawl|spider|slurp|headless|lighthouse|pagespeed|gtmetrix|phantomjs|puppeteer|playwright|selenium/i.test(navigator.userAgent || '')) {
@@ -1605,11 +1604,11 @@ export function ClientLayout({ children }: { children: ReactNode }) {
     return () => {
       clearInterval(presenceInterval);
     };
-  }, [isAdmin]);
+  }, []);
 
   // Track dedicated RedotPay promo page visits once per tab session
   useEffect(() => {
-    if (isAdmin || pathname !== '/redotpay-promo-code') return;
+    if (pathname !== '/redotpay-promo-code') return;
     if (typeof navigator !== 'undefined' && (navigator as Navigator & { webdriver?: boolean }).webdriver) return;
     const REDOTPAY_KEY = 'lokstor_redotpay_visit_done';
     if (sessionStorage.getItem(REDOTPAY_KEY)) return;
@@ -1626,7 +1625,7 @@ export function ClientLayout({ children }: { children: ReactNode }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ visitorId, path: '/redotpay-promo-code' }),
     }).catch(() => {});
-  }, [pathname, isAdmin]);
+  }, [pathname]);
 
   return (
     <StoreSettingsProvider>
