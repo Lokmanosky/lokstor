@@ -1561,12 +1561,17 @@ export function ClientLayout({ children }: { children: ReactNode }) {
       localStorage.setItem('lokstor_visitor_id', visitorId);
     }
 
+    const initialPath = window.location.pathname || '/';
+    if (initialPath === '/redotpay-promo-code') {
+      sessionStorage.setItem('lokstor_redotpay_visit_done', 'true');
+    }
+
     // Initial visit ping
     const sendInitialPing = () =>
       fetch(`/api/analytics/presence?action=visit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ visitorId, isNewVisitor })
+        body: JSON.stringify({ visitorId, isNewVisitor, path: initialPath })
       }).catch(() => {});
 
     // Regular presence ping
@@ -1584,6 +1589,21 @@ export function ClientLayout({ children }: { children: ReactNode }) {
       clearInterval(presenceInterval);
     };
   }, []);
+
+  // Track dedicated RedotPay promo page visits once per tab session
+  useEffect(() => {
+    if (pathname !== '/redotpay-promo-code') return;
+    const REDOTPAY_KEY = 'lokstor_redotpay_visit_done';
+    if (sessionStorage.getItem(REDOTPAY_KEY)) return;
+    sessionStorage.setItem(REDOTPAY_KEY, 'true');
+
+    const visitorId = localStorage.getItem('lokstor_visitor_id') || 'unknown';
+    fetch(`/api/analytics/presence?action=page_visit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ visitorId, path: '/redotpay-promo-code' }),
+    }).catch(() => {});
+  }, [pathname]);
 
   const isAdmin = pathname?.startsWith('/admin');
 

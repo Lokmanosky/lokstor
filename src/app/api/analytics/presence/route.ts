@@ -29,6 +29,32 @@ async function checkRateLimit(ip: string): Promise<boolean> {
   }
 }
 
+function sanitizeFieldKey(key: string): string {
+  return key.replace(/[.~*/[\]]+/g, '_').trim().slice(0, 60) || 'Unknown';
+}
+
+function getVisitorMeta(req: NextRequest) {
+  const ua = req.headers.get('user-agent') || '';
+  const isMobile = /mobile|android|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(ua);
+  const device = isMobile ? 'mobile' : 'desktop';
+
+  const rawCountry = (req.headers.get('x-vercel-ip-country') || '').trim().toUpperCase();
+  const rawRegion = (req.headers.get('x-vercel-ip-country-region') || '').trim();
+  let rawCity = (req.headers.get('x-vercel-ip-city') || '').trim();
+  try {
+    if (rawCity) rawCity = decodeURIComponent(rawCity);
+  } catch {
+    // keep rawCity if malformed URI encoding
+  }
+
+  const country = rawCountry || 'Unknown';
+  const cityLabel = rawCity
+    ? `${rawCity}${rawCountry ? ` (${rawCountry})` : ''}`
+    : (rawRegion ? `${rawRegion}${rawCountry ? ` (${rawCountry})` : ''}` : '');
+
+  return { device, country, cityLabel };
+}
+
 export async function POST(req: NextRequest) {
   try {
     if (!adminDb) {
@@ -55,6 +81,7 @@ export async function POST(req: NextRequest) {
 
     const visitorId = parsedBody.visitorId;
     const isNewVisitor = Boolean(parsedBody.isNewVisitor);
+    const visitPath = typeof parsedBody.path === 'string' ? parsedBody.path.slice(0, 120) : '';
 
     if (!visitorId || typeof visitorId !== 'string' || visitorId.length > 100) {
       return NextResponse.json({ success: false, error: 'Invalid visitorId' }, { status: 400 });
@@ -62,22 +89,36 @@ export async function POST(req: NextRequest) {
 
     const url = new URL(req.url);
     const action = url.searchParams.get('action');
+    const { device, country, cityLabel } = getVisitorMeta(req);
 
     const ref = adminDb.collection('active_users').doc(visitorId);
     
     if (action === 'leave') {
       await ref.delete();
     } else {
-      await ref.set({ lastActive: Date.now() });
+      await ref.set({ lastActive: Date.now(), device, country, ...(cityLabel ? { city: cityLabel } : {}) });
 
-      // Update analytics only on initial ping
+      // Update analytics only on initial visit or explicit page_visit
       if (action === 'visit') {
         const statsRef = adminDb.collection('analytics').doc('global');
-        const updatePayload: Record<string, any> = { totalVisits: FieldValue.increment(1) };
+        const updatePayload: Record<string, any> = {
+          totalVisits: FieldValue.increment(1),
+          [`devices.${device}`]: FieldValue.increment(1),
+          [`countries.${sanitizeFieldKey(country)}`]: FieldValue.increment(1),
+        };
         if (isNewVisitor) {
           updatePayload.uniqueVisitors = FieldValue.increment(1);
         }
+        if (cityLabel) {
+          updatePayload[`cities.${sanitizeFieldKey(cityLabel)}`] = FieldValue.increment(1);
+        }
+        if (visitPath === '/redotpay-promo-code') {
+          updatePayload.redotpayVisits = FieldValue.increment(1);
+        }
         await statsRef.set(updatePayload, { merge: true });
+      } else if (action === 'page_visit' && visitPath === '/redotpay-promo-code') {
+        const statsRef = adminDb.collection('analytics').doc('global');
+        await statsRef.set({ redotpayVisits: FieldValue.increment(1) }, { merge: true });
       }
     }
 

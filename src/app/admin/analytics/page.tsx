@@ -24,6 +24,10 @@ import {
   ArrowUpRight,
   Search,
   X,
+  Globe,
+  Smartphone,
+  Monitor,
+  MapPin,
 } from 'lucide-react';
 
 type TimeFilterMode = 'today' | '7d' | 'monthly' | 'yearly' | 'custom' | 'all';
@@ -70,7 +74,21 @@ export default function AdminAnalyticsPage() {
   const defaultEnd = formatDateInput(now);
 
   const [orders, setOrders] = useState<Order[]>([]);
-  const [visitStats, setVisitStats] = useState({ totalVisits: 0, uniqueVisitors: 0 });
+  const [visitStats, setVisitStats] = useState<{
+    totalVisits: number;
+    uniqueVisitors: number;
+    redotpayVisits: number;
+    devices: Record<string, number>;
+    countries: Record<string, number>;
+    cities: Record<string, number>;
+  }>({
+    totalVisits: 0,
+    uniqueVisitors: 0,
+    redotpayVisits: 0,
+    devices: {},
+    countries: {},
+    cities: {},
+  });
   const [loading, setLoading] = useState(true);
 
   // Filters
@@ -112,6 +130,10 @@ export default function AdminAnalyticsPage() {
         setVisitStats({
           totalVisits: data?.totalVisits || 0,
           uniqueVisitors: data?.uniqueVisitors || 0,
+          redotpayVisits: data?.redotpayVisits || 0,
+          devices: (data?.devices as Record<string, number>) || {},
+          countries: (data?.countries as Record<string, number>) || {},
+          cities: (data?.cities as Record<string, number>) || {},
         });
       }
     });
@@ -565,26 +587,124 @@ export default function AdminAnalyticsPage() {
             <Eye className="w-4 h-4 text-purple-500" />
             <span>إحصائيات الزيارات العامة</span>
           </h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="p-3.5 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="p-3 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
               <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
-                <Eye className="w-3.5 h-3.5 text-indigo-500" />
-                <span>إجمالي الزيارات</span>
+                <Eye className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                <span className="truncate">إجمالي الزيارات</span>
               </span>
-              <p className="text-lg font-black text-[var(--admin-text)] font-mono">
+              <p className="text-base sm:text-lg font-black text-[var(--admin-text)] font-mono">
                 {visitStats.totalVisits.toLocaleString()}
               </p>
             </div>
-            <div className="p-3.5 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
+            <div className="p-3 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
               <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-purple-500" />
-                <span>الزوار الفريدون</span>
+                <Users className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+                <span className="truncate">الزوار الفريدون</span>
               </span>
-              <p className="text-lg font-black text-[var(--admin-text)] font-mono">
+              <p className="text-base sm:text-lg font-black text-[var(--admin-text)] font-mono">
                 {visitStats.uniqueVisitors.toLocaleString()}
               </p>
             </div>
+            <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/25 space-y-1">
+              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-bold">
+                <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">صفحة RedotPay</span>
+              </span>
+              <p className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono">
+                {visitStats.redotpayVisits.toLocaleString()}
+              </p>
+            </div>
           </div>
+
+          {/* Device Breakdown (Mobile vs Desktop) */}
+          {(() => {
+            const mobileCount = visitStats.devices?.mobile || 0;
+            const desktopCount = visitStats.devices?.desktop || 0;
+            const deviceTotal = mobileCount + desktopCount;
+            const mobilePct = deviceTotal > 0 ? Math.round((mobileCount / deviceTotal) * 100) : 0;
+            const desktopPct = deviceTotal > 0 ? 100 - mobilePct : 0;
+            return (
+              <div className="p-3 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-bold text-[var(--admin-text-muted)]">
+                  <span className="flex items-center gap-1.5 text-sky-500">
+                    <Smartphone className="w-3.5 h-3.5" />
+                    <span>جوال: {mobileCount.toLocaleString()} ({mobilePct}%)</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 text-amber-500">
+                    <Monitor className="w-3.5 h-3.5" />
+                    <span>حاسوب: {desktopCount.toLocaleString()} ({desktopPct}%)</span>
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-[var(--admin-card)] overflow-hidden flex">
+                  <div className="h-full bg-sky-500 transition-all" style={{ width: `${mobilePct}%` }} />
+                  <div className="h-full bg-amber-500 transition-all" style={{ width: `${desktopPct}%` }} />
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Countries & Cities/States */}
+          {(() => {
+            const topCountries = Object.entries(visitStats.countries || {})
+              .filter(([k]) => k && k !== 'Unknown')
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 5);
+            const topCities = Object.entries(visitStats.cities || {})
+              .filter(([k]) => k && k !== 'Unknown')
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 5);
+
+            if (topCountries.length === 0 && topCities.length === 0) {
+              return (
+                <p className="text-[11px] text-[var(--admin-text-muted)] text-center py-1">
+                  سيتم عرض توزيع الدول والولايات تلقائياً مع الزيارات الجديدة.
+                </p>
+              );
+            }
+
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                <div className="p-3 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1.5">
+                  <div className="font-bold text-[var(--admin-text)] flex items-center gap-1.5">
+                    <Globe className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>أكثر الدول</span>
+                  </div>
+                  {topCountries.length === 0 ? (
+                    <p className="text-[var(--admin-text-muted)]">لا توجد بيانات بعد</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {topCountries.map(([code, count]) => (
+                        <div key={code} className="flex items-center justify-between">
+                          <span className="font-mono font-bold text-[var(--admin-text)]">{code}</span>
+                          <span className="font-mono text-[var(--admin-text-muted)]">{count.toLocaleString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-3 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1.5">
+                  <div className="font-bold text-[var(--admin-text)] flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-rose-500" />
+                    <span>أكثر المدن / الولايات</span>
+                  </div>
+                  {topCities.length === 0 ? (
+                    <p className="text-[var(--admin-text-muted)]">لا توجد بيانات بعد</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {topCities.map(([city, count]) => (
+                        <div key={city} className="flex items-center justify-between gap-2">
+                          <span className="truncate text-[var(--admin-text)]" dir="ltr">{city}</span>
+                          <span className="font-mono text-[var(--admin-text-muted)] shrink-0">{count.toLocaleString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
 
