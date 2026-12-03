@@ -1534,32 +1534,57 @@ function StoreShell({ children, isAdminRoute, pathname }: { children: ReactNode;
 
 export function ClientLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/';
+  const isAdmin = pathname?.startsWith('/admin');
 
   useEffect(() => {
-    // --- FIX: Use sessionStorage to ensure we count ONCE per browser tab/session
-    // This also prevents React StrictMode double-invocation from counting twice
-    const SESSION_KEY = 'lokstor_analytics_done';
-    if (sessionStorage.getItem(SESSION_KEY)) {
-      // Already counted this session tab - just start the presence ping
-      const storedId = localStorage.getItem('lokstor_visitor_id') || 'unknown';
-      const ping = () => fetch(`/api/analytics/presence`, {
+    // Do not track admin dashboard visits or automated browsers/bots
+    if (isAdmin) return;
+    if (typeof navigator !== 'undefined') {
+      if ((navigator as Navigator & { webdriver?: boolean }).webdriver) return;
+      if (/bot|crawl|spider|slurp|headless|lighthouse|pagespeed|gtmetrix|phantomjs|puppeteer|playwright|selenium/i.test(navigator.userAgent || '')) {
+        return;
+      }
+    }
+
+    const getOrCreateVisitorId = () => {
+      try {
+        let id = localStorage.getItem('lokstor_visitor_id');
+        const isNew = !id;
+        if (!id) {
+          id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+          localStorage.setItem('lokstor_visitor_id', id);
+        }
+        return { visitorId: id, isNewVisitor: isNew };
+      } catch {
+        let id = sessionStorage.getItem('lokstor_visitor_id_fallback');
+        const isNew = !id;
+        if (!id) {
+          id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+          sessionStorage.setItem('lokstor_visitor_id_fallback', id);
+        }
+        return { visitorId: id, isNewVisitor: isNew };
+      }
+    };
+
+    const { visitorId, isNewVisitor } = getOrCreateVisitorId();
+
+    // Regular presence ping (reuses same visitorId doc in active_users so refreshes never duplicate)
+    const sendPresencePing = () =>
+      fetch(`/api/analytics/presence`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ visitorId: storedId })
+        body: JSON.stringify({ visitorId })
       }).catch(() => {});
-      ping();
-      const interval = setInterval(ping, 30000);
+
+    // --- FIX: Use sessionStorage to ensure we count ONCE per browser tab/session
+    // This also prevents React StrictMode double-invocation or page refreshes from counting twice
+    const SESSION_KEY = 'lokstor_analytics_done';
+    if (sessionStorage.getItem(SESSION_KEY)) {
+      sendPresencePing();
+      const interval = setInterval(sendPresencePing, 30000);
       return () => clearInterval(interval);
     }
     sessionStorage.setItem(SESSION_KEY, 'true');
-
-    // Generate or get unique visitor ID
-    const storedId = localStorage.getItem('lokstor_visitor_id');
-    const isNewVisitor = !storedId;
-    const visitorId = storedId || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
-    if (isNewVisitor) {
-      localStorage.setItem('lokstor_visitor_id', visitorId);
-    }
 
     const initialPath = window.location.pathname || '/';
     if (initialPath === '/redotpay-promo-code') {
@@ -1574,38 +1599,34 @@ export function ClientLayout({ children }: { children: ReactNode }) {
         body: JSON.stringify({ visitorId, isNewVisitor, path: initialPath })
       }).catch(() => {});
 
-    // Regular presence ping
-    const sendPresencePing = () =>
-      fetch(`/api/analytics/presence`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ visitorId })
-      }).catch(() => {});
-
     sendInitialPing();
     const presenceInterval = setInterval(sendPresencePing, 30000);
 
     return () => {
       clearInterval(presenceInterval);
     };
-  }, []);
+  }, [isAdmin]);
 
   // Track dedicated RedotPay promo page visits once per tab session
   useEffect(() => {
-    if (pathname !== '/redotpay-promo-code') return;
+    if (isAdmin || pathname !== '/redotpay-promo-code') return;
+    if (typeof navigator !== 'undefined' && (navigator as Navigator & { webdriver?: boolean }).webdriver) return;
     const REDOTPAY_KEY = 'lokstor_redotpay_visit_done';
     if (sessionStorage.getItem(REDOTPAY_KEY)) return;
     sessionStorage.setItem(REDOTPAY_KEY, 'true');
 
-    const visitorId = localStorage.getItem('lokstor_visitor_id') || 'unknown';
+    let visitorId = 'unknown';
+    try {
+      visitorId = localStorage.getItem('lokstor_visitor_id') || sessionStorage.getItem('lokstor_visitor_id_fallback') || 'unknown';
+    } catch {
+      visitorId = sessionStorage.getItem('lokstor_visitor_id_fallback') || 'unknown';
+    }
     fetch(`/api/analytics/presence?action=page_visit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ visitorId, path: '/redotpay-promo-code' }),
     }).catch(() => {});
-  }, [pathname]);
-
-  const isAdmin = pathname?.startsWith('/admin');
+  }, [pathname, isAdmin]);
 
   return (
     <StoreSettingsProvider>

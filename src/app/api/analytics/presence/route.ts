@@ -29,6 +29,14 @@ async function checkRateLimit(ip: string): Promise<boolean> {
   }
 }
 
+const BOT_UA_REGEX = /bot|crawl|spider|slurp|headless|lighthouse|vercel|pingdom|uptime|pagespeed|gtmetrix|facebookexternalhit|telegrambot|whatsapp|twitterbot|discordbot|linkedinbot|applebot|googlebot|bingbot|yandex|baiduspider|duckduckbot|semrush|ahrefs|mj12bot|bytespider|gptbot|claudebot|anthropic|phantomjs|puppeteer|playwright|selenium|webdriver|python-requests|curl|wget|axios|node-fetch|undici|go-http-client/i;
+
+function isBotUserAgent(ua: string): boolean {
+  const clean = ua.trim();
+  if (!clean || clean.length < 15) return true;
+  return BOT_UA_REGEX.test(clean);
+}
+
 function sanitizeFieldKey(key: string): string {
   return key.replace(/[.~*/[\]]+/g, '_').trim().slice(0, 60) || 'Unknown';
 }
@@ -57,6 +65,11 @@ function getVisitorMeta(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const ua = req.headers.get('user-agent') || '';
+    if (isBotUserAgent(ua)) {
+      return NextResponse.json({ success: true, ignored: 'bot' });
+    }
+
     if (!adminDb) {
       return NextResponse.json({ success: false, error: 'Firebase Admin not configured' }, { status: 500 });
     }
