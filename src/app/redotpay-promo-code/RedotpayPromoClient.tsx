@@ -21,6 +21,7 @@ import {
   Images,
   Maximize2,
   X,
+  Share2,
 } from 'lucide-react';
 
 const REFERRAL_URL = 'https://url.hk/i/ar/7spve';
@@ -54,6 +55,8 @@ const CONTENT = {
   ar: {
     breadcrumbHome: 'الرئيسية',
     breadcrumbCurrent: 'كود برومو بطاقة ريدوت باي',
+    shareBtn: 'مشاركة الصفحة',
+    shareCopied: 'تم نسخ الرابط!',
     badge: 'أحدث أكواد خصم وتخفيض حصرية لسنة 2026',
     titlePrefix: 'كود برومو بطاقة ريدوت باي',
     titleBrand: 'RedotPay',
@@ -128,6 +131,8 @@ const CONTENT = {
   en: {
     breadcrumbHome: 'Home',
     breadcrumbCurrent: 'RedotPay Promo Code',
+    shareBtn: 'Share Page',
+    shareCopied: 'Link Copied!',
     badge: 'Exclusive RedotPay Discount Codes 2026',
     titlePrefix: 'RedotPay Card Promo Code',
     titleBrand: 'RedotPay',
@@ -202,6 +207,8 @@ const CONTENT = {
   fr: {
     breadcrumbHome: 'Accueil',
     breadcrumbCurrent: 'Code Promo RedotPay',
+    shareBtn: 'Partager',
+    shareCopied: 'Lien copié !',
     badge: 'Codes Promo Exclusifs RedotPay 2026',
     titlePrefix: 'Code Promo Carte',
     titleBrand: 'RedotPay',
@@ -278,6 +285,7 @@ const CONTENT = {
 export default function RedotpayPromoClient() {
   const { lang } = useTranslation();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [shareCopied, setShareCopied] = useState<boolean>(false);
   const [activeSlide, setActiveSlide] = useState<number>(0);
   const [zoomOpen, setZoomOpen] = useState<boolean>(false);
   const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null);
@@ -321,6 +329,31 @@ export default function RedotpayPromoClient() {
     navigator.clipboard.writeText(code);
     setCopiedCode(code);
     setTimeout(() => setCopiedCode(null), 3000);
+  };
+
+  const handleSharePage = async () => {
+    const shareUrl = typeof window !== 'undefined' ? window.location.href : 'https://www.loktech.store/redotpay-promo-code';
+    const shareTitle = `${c.titlePrefix} ${c.titleBrand}`;
+    const shareText = `${c.subtitle1} LOKTECH ${c.subtitle2} LOKSTOR ${c.subtitle3}`;
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 3000);
+    }
   };
 
   const schemaData = {
@@ -382,16 +415,42 @@ export default function RedotpayPromoClient() {
 
       <div className="max-w-4xl mx-auto space-y-12">
         {/* Breadcrumb & Navigation */}
-        <div className="flex items-center gap-2 text-xs text-[var(--store-text-muted)] font-semibold">
-          <Link
-            href="/"
-            className="hover:text-[var(--store-primary)] transition-colors flex items-center gap-1"
+        <div className="flex items-center justify-between gap-3 flex-wrap text-xs text-[var(--store-text-muted)] font-semibold">
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              className="hover:text-[var(--store-primary)] transition-colors flex items-center gap-1"
+            >
+              <BackArrow className="w-3.5 h-3.5" />
+              <span>{c.breadcrumbHome}</span>
+            </Link>
+            <span>/</span>
+            <span className="text-[var(--store-primary)] font-bold">{c.breadcrumbCurrent}</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSharePage}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition-all cursor-pointer active:scale-95 ${
+              shareCopied
+                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/40'
+                : 'bg-[var(--store-card)] text-[var(--store-text)] border-[var(--store-border)] hover:border-emerald-500/50 hover:text-emerald-600 dark:hover:text-emerald-400 shadow-xs'
+            }`}
+            title={c.shareBtn}
+            aria-label={c.shareBtn}
           >
-            <BackArrow className="w-3.5 h-3.5" />
-            <span>{c.breadcrumbHome}</span>
-          </Link>
-          <span>/</span>
-          <span className="text-[var(--store-primary)] font-bold">{c.breadcrumbCurrent}</span>
+            {shareCopied ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-500" />
+                <span>{c.shareCopied}</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-3.5 h-3.5" />
+                <span>{c.shareBtn}</span>
+              </>
+            )}
+          </button>
         </div>
 
         {/* Hero Header */}
