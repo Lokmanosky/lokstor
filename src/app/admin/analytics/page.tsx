@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc } from 'firebase/firestore';
+import { collection, onSnapshot } from 'firebase/firestore';
 import { Order } from '@/types';
 import { useTranslation } from '@/lib/i18n-context';
 import {
@@ -18,16 +18,10 @@ import {
   Wallet,
   Award,
   CreditCard,
-  Eye,
-  Users,
   ArrowDownRight,
   ArrowUpRight,
   Search,
   X,
-  Globe,
-  Smartphone,
-  Monitor,
-  MapPin,
 } from 'lucide-react';
 
 type TimeFilterMode = 'today' | '7d' | 'monthly' | 'yearly' | 'custom' | 'all';
@@ -74,22 +68,6 @@ export default function AdminAnalyticsPage() {
   const defaultEnd = formatDateInput(now);
 
   const [orders, setOrders] = useState<Order[]>([]);
-  const [visitStats, setVisitStats] = useState<{
-    totalVisits: number;
-    uniqueVisitors: number;
-    redotpayVisits: number;
-    devices: Record<string, number>;
-    countries: Record<string, number>;
-    cities: Record<string, number>;
-  }>({
-    totalVisits: 0,
-    uniqueVisitors: 0,
-    redotpayVisits: 0,
-    devices: {},
-    countries: {},
-    cities: {},
-  });
-  const [activeVisitors, setActiveVisitors] = useState<Array<{ id: string; device?: string; country?: string; city?: string }>>([]);
   const [loading, setLoading] = useState(true);
 
   // Filters
@@ -125,41 +103,8 @@ export default function AdminAnalyticsPage() {
       setLoading(false);
     });
 
-    const unsubAnalytics = onSnapshot(doc(db, 'analytics', 'global'), (d) => {
-      if (d.exists()) {
-        const data = d.data();
-        setVisitStats({
-          totalVisits: data?.totalVisits || 0,
-          uniqueVisitors: data?.uniqueVisitors || 0,
-          redotpayVisits: data?.redotpayVisits || 0,
-          devices: (data?.devices as Record<string, number>) || {},
-          countries: (data?.countries as Record<string, number>) || {},
-          cities: (data?.cities as Record<string, number>) || {},
-        });
-      }
-    });
-
-    const unsubPresence = onSnapshot(collection(db, 'active_users'), (snap) => {
-      const cutoff = Date.now() - 60000;
-      const list: Array<{ id: string; device?: string; country?: string; city?: string }> = [];
-      snap.forEach((d) => {
-        const data = d.data();
-        if (Number(data?.lastActive || 0) >= cutoff) {
-          list.push({
-            id: d.id,
-            device: data?.device,
-            country: data?.country,
-            city: data?.city,
-          });
-        }
-      });
-      setActiveVisitors(list);
-    });
-
     return () => {
       unsubOrders();
-      unsubAnalytics();
-      unsubPresence();
     };
   }, []);
 
@@ -530,8 +475,8 @@ export default function AdminAnalyticsPage() {
         </div>
       </div>
 
-      {/* Breakdown: Top Products + Payment Gateways + Store Traffic */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      {/* Breakdown: Top Products + Payment Gateways */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Top Products */}
         <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
           <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
@@ -598,152 +543,6 @@ export default function AdminAnalyticsPage() {
               </div>
             ))}
           </div>
-        </div>
-
-        {/* Global Traffic Stats */}
-        <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-2xl p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-              <Eye className="w-4 h-4 text-purple-500" />
-              <span>إحصائيات الزيارات العامة</span>
-            </h3>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/25">
-              <span className={`w-1.5 h-1.5 rounded-full ${activeVisitors.length > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
-              <span>متصل الآن: {activeVisitors.length}</span>
-            </span>
-          </div>
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="p-3 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
-              <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
-                <Eye className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                <span className="truncate">إجمالي الزيارات</span>
-              </span>
-              <p className="text-base sm:text-lg font-black text-[var(--admin-text)] font-mono">
-                {visitStats.totalVisits.toLocaleString()}
-              </p>
-            </div>
-            <div className="p-3 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1">
-              <span className="text-[11px] text-[var(--admin-text-muted)] flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                <span className="truncate">الزوار الفريدون</span>
-              </span>
-              <p className="text-base sm:text-lg font-black text-[var(--admin-text)] font-mono">
-                {visitStats.uniqueVisitors.toLocaleString()}
-              </p>
-            </div>
-            <div className="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/25 space-y-1">
-              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-bold">
-                <CreditCard className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">ريدوت باي</span>
-              </span>
-              <p className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono">
-                {visitStats.redotpayVisits.toLocaleString()}
-              </p>
-            </div>
-          </div>
-
-          {activeVisitors.some(v => v.device || v.country || v.city) && (
-            <div className="flex flex-wrap gap-1.5">
-              {activeVisitors.map((v) => (
-                <span
-                  key={v.id}
-                  className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[var(--admin-bg)] border border-[var(--admin-border)] text-[var(--admin-text-muted)]"
-                >
-                  <span>{v.device === 'mobile' ? '📱' : '💻'}</span>
-                  <span dir="ltr">{v.city || v.country || '—'}</span>
-                </span>
-              ))}
-            </div>
-          )}
-
-          {/* Device Breakdown (Mobile vs Desktop) */}
-          {(() => {
-            const mobileCount = visitStats.devices?.mobile || 0;
-            const desktopCount = visitStats.devices?.desktop || 0;
-            const deviceTotal = mobileCount + desktopCount;
-            const mobilePct = deviceTotal > 0 ? Math.round((mobileCount / deviceTotal) * 100) : 0;
-            const desktopPct = deviceTotal > 0 ? 100 - mobilePct : 0;
-            return (
-              <div className="p-3 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-bold text-[var(--admin-text-muted)]">
-                  <span className="flex items-center gap-1.5 text-sky-500">
-                    <Smartphone className="w-3.5 h-3.5" />
-                    <span>جوال: {mobileCount.toLocaleString()} ({mobilePct}%)</span>
-                  </span>
-                  <span className="flex items-center gap-1.5 text-amber-500">
-                    <Monitor className="w-3.5 h-3.5" />
-                    <span>حاسوب: {desktopCount.toLocaleString()} ({desktopPct}%)</span>
-                  </span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-[var(--admin-card)] overflow-hidden flex">
-                  <div className="h-full bg-sky-500 transition-all" style={{ width: `${mobilePct}%` }} />
-                  <div className="h-full bg-amber-500 transition-all" style={{ width: `${desktopPct}%` }} />
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Countries & Cities/States */}
-          {(() => {
-            const topCountries = Object.entries(visitStats.countries || {})
-              .filter(([k]) => k && k !== 'Unknown')
-              .sort((a, b) => b[1] - a[1])
-              .slice(0, 5);
-            const topCities = Object.entries(visitStats.cities || {})
-              .filter(([k]) => k && k !== 'Unknown')
-              .sort((a, b) => b[1] - a[1])
-              .slice(0, 5);
-
-            if (topCountries.length === 0 && topCities.length === 0) {
-              return (
-                <p className="text-[11px] text-[var(--admin-text-muted)] text-center py-1">
-                  سيتم عرض توزيع الدول والولايات تلقائياً مع الزيارات الجديدة.
-                </p>
-              );
-            }
-
-            return (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
-                <div className="p-3 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1.5">
-                  <div className="font-bold text-[var(--admin-text)] flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>أكثر الدول</span>
-                  </div>
-                  {topCountries.length === 0 ? (
-                    <p className="text-[var(--admin-text-muted)]">لا توجد بيانات بعد</p>
-                  ) : (
-                    <div className="space-y-1">
-                      {topCountries.map(([code, count]) => (
-                        <div key={code} className="flex items-center justify-between">
-                          <span className="font-mono font-bold text-[var(--admin-text)]">{code}</span>
-                          <span className="font-mono text-[var(--admin-text-muted)]">{count.toLocaleString()}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-3 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] space-y-1.5">
-                  <div className="font-bold text-[var(--admin-text)] flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-rose-500" />
-                    <span>أكثر المدن / الولايات</span>
-                  </div>
-                  {topCities.length === 0 ? (
-                    <p className="text-[var(--admin-text-muted)]">لا توجد بيانات بعد</p>
-                  ) : (
-                    <div className="space-y-1">
-                      {topCities.map(([city, count]) => (
-                        <div key={city} className="flex items-center justify-between gap-2">
-                          <span className="truncate text-[var(--admin-text)]" dir="ltr">{city}</span>
-                          <span className="font-mono text-[var(--admin-text-muted)] shrink-0">{count.toLocaleString()}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
         </div>
       </div>
 
