@@ -1534,7 +1534,8 @@ function StoreShell({ children, isAdminRoute, pathname }: { children: ReactNode;
 
 export function ClientLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/';
-  const isAdmin = pathname?.startsWith('/admin');
+  const isAdminRoute = pathname?.startsWith('/admin');
+  const { isAdmin } = useAuth();
 
   useEffect(() => {
     // Do not track automated browsers/bots
@@ -1572,7 +1573,7 @@ export function ClientLayout({ children }: { children: ReactNode }) {
       fetch(`/api/analytics/presence`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ visitorId })
+        body: JSON.stringify({ visitorId, isAdmin: Boolean(isAdmin) })
       }).catch(() => {});
 
     // --- FIX: Use sessionStorage to ensure we count ONCE per browser tab/session
@@ -1595,7 +1596,7 @@ export function ClientLayout({ children }: { children: ReactNode }) {
       fetch(`/api/analytics/presence?action=visit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ visitorId, isNewVisitor, path: initialPath })
+        body: JSON.stringify({ visitorId, isNewVisitor, isAdmin: Boolean(isAdmin), path: initialPath })
       }).catch(() => {});
 
     sendInitialPing();
@@ -1604,7 +1605,7 @@ export function ClientLayout({ children }: { children: ReactNode }) {
     return () => {
       clearInterval(presenceInterval);
     };
-  }, []);
+  }, [isAdmin]);
 
   // Track dedicated RedotPay promo page visits once per tab session
   useEffect(() => {
@@ -1630,7 +1631,7 @@ export function ClientLayout({ children }: { children: ReactNode }) {
   return (
     <StoreSettingsProvider>
       <ForcedRefreshWatcher />
-      <StoreShell isAdminRoute={Boolean(isAdmin)} pathname={pathname}>
+      <StoreShell isAdminRoute={Boolean(isAdminRoute)} pathname={pathname}>
         {children}
       </StoreShell>
     </StoreSettingsProvider>

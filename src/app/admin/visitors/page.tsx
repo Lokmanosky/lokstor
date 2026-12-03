@@ -22,6 +22,7 @@ interface ActiveVisitor {
   device?: string;
   country?: string;
   city?: string;
+  isAdmin?: boolean;
   lastActive: number;
 }
 
@@ -85,6 +86,7 @@ export default function AdminVisitorsPage() {
             device: data?.device,
             country: data?.country,
             city: data?.city,
+            isAdmin: Boolean(data?.isAdmin),
             lastActive,
           });
         }
@@ -215,15 +217,24 @@ export default function AdminVisitorsPage() {
                 return (
                   <div
                     key={v.id}
-                    className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--admin-bg)] border border-[var(--admin-border)] text-xs"
+                    className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border text-xs ${
+                      v.isAdmin
+                        ? 'bg-emerald-500/5 border-emerald-500/30'
+                        : 'bg-[var(--admin-bg)] border-[var(--admin-border)]'
+                    }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="text-base shrink-0">
                         {v.device === 'mobile' ? '📱' : v.device === 'desktop' ? '💻' : '🌐'}
                       </span>
                       <div className="min-w-0">
-                        <p className="font-bold text-[var(--admin-text)] truncate">
-                          زائر #{idx + 1} · {v.device === 'mobile' ? 'جوال' : v.device === 'desktop' ? 'حاسوب' : 'غير محدد'}
+                        <p className="font-bold text-[var(--admin-text)] flex items-center gap-1.5 flex-wrap">
+                          <span>زائر #{idx + 1} · {v.device === 'mobile' ? 'جوال' : v.device === 'desktop' ? 'حاسوب' : 'غير محدد'}</span>
+                          {v.isAdmin && (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                              🛡️ أدمن
+                            </span>
+                          )}
                         </p>
                         <p className="text-[11px] text-[var(--admin-text-muted)] truncate" dir="ltr">
                           {v.city || (v.country ? getCountryLabel(v.country) : 'بانتظار التحديث القادم')}

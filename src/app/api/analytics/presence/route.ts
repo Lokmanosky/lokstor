@@ -94,6 +94,7 @@ export async function POST(req: NextRequest) {
 
     const visitorId = parsedBody.visitorId;
     const isNewVisitor = Boolean(parsedBody.isNewVisitor);
+    const isAdminVisitor = Boolean(parsedBody.isAdmin);
     const visitPath = typeof parsedBody.path === 'string' ? parsedBody.path.slice(0, 120) : '';
 
     if (!visitorId || typeof visitorId !== 'string' || visitorId.length > 100) {
@@ -109,7 +110,7 @@ export async function POST(req: NextRequest) {
     if (action === 'leave') {
       await ref.delete();
     } else {
-      await ref.set({ lastActive: Date.now(), device, country, ...(cityLabel ? { city: cityLabel } : {}) });
+      await ref.set({ lastActive: Date.now(), device, country, isAdmin: isAdminVisitor, ...(cityLabel ? { city: cityLabel } : {}) });
 
       // Update analytics only on initial visit or explicit page_visit
       if (action === 'visit') {
