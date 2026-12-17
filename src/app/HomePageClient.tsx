@@ -808,7 +808,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
         <div className="space-y-2.5">
           {/* 1. Full-Width Rounded Pill Search Bar */}
           <div className="relative w-full">
-            <div className="relative flex items-center w-full bg-slate-50 dark:bg-[#131417] border border-slate-200/90 dark:border-slate-800 rounded-full shadow-xs transition-all focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 px-3.5 sm:px-4 py-2 sm:py-2.5">
+            <div className="relative flex items-center w-full bg-slate-50 dark:bg-[var(--surface)] border border-slate-200/90 dark:border-[var(--border)] rounded-full shadow-xs transition-all focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)] px-3.5 sm:px-4 py-2 sm:py-2.5">
               <Search className="w-5 h-5 text-slate-400 dark:text-slate-500 shrink-0 select-none" />
               <input 
                 type="text"
@@ -1040,14 +1040,14 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                       <div className="flex items-center gap-1 shrink-0">
                         {product.hasVariants || product.priceUnspecified ? (
                           <Link href={`/product/${product.id}`}
-                            className="flex items-center justify-center px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md font-bold text-[11px] sm:text-xs bg-[var(--store-primary)] dark:bg-[#0B858C] text-white hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap"
+                            className="flex items-center justify-center px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md font-bold text-[11px] sm:text-xs bg-[var(--store-primary)] dark:bg-[var(--accent)] dark:text-[var(--on-accent)] text-white hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap"
                             title={t('store.viewProduct')}>
                             <span>{product.priceUnspecified ? t('store.topUp') : t('store.options')}</span>
                           </Link>
                         ) : (
                           <>
                             <Link href={`/checkout/${product.id}`}
-                              className="flex items-center justify-center px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-md font-bold text-[11px] sm:text-xs bg-[var(--store-primary)] dark:bg-[#0B858C] text-white hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap"
+                              className="flex items-center justify-center px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-md font-bold text-[11px] sm:text-xs bg-[var(--store-primary)] dark:bg-[var(--accent)] dark:text-[var(--on-accent)] text-white hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap"
                               title={t('store.directBuy')}>
                               <span>{t('store.buy')}</span>
                             </Link>

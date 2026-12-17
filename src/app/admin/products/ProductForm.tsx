@@ -3,7 +3,7 @@
 import { useState, useEffect, ChangeEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
-import { doc, getDoc, setDoc, addDoc, collection } from 'firebase/firestore';
+import { doc, getDoc, setDoc, addDoc, collection, onSnapshot } from 'firebase/firestore';
 import { Product, ProductVariant, GameFieldRequirement } from '@/types';
 import { Save, ArrowRight, Upload, Loader2, X, Plus, Trash2, Sparkles, Gamepad2, Layers, ImageIcon, KeyRound, DollarSign, RefreshCw, Coins, ChevronUp, ChevronDown } from 'lucide-react';
 import { logAdminActivity } from '@/lib/admin-logger';
@@ -65,6 +65,20 @@ export default function ProductForm({ productId }: ProductFormProps) {
   const [requiredFields, setRequiredFields] = useState<GameFieldRequirement[]>([]);
   // Dollar pricing toggle: locked/hidden by default for new products until explicitly enabled
   const [enableUsdPricing, setEnableUsdPricing] = useState<boolean>(false);
+  // Per-product custom FAQs (الأسئلة الشائعة للمنتج)
+  const [faqs, setFaqs] = useState<{ question: string; answer: string }[]>([]);
+  // Store categories synced live from Firestore storeCategories
+  const [storeCats, setStoreCats] = useState<{ id: string; name: string; slug: string; sortOrder?: number }[]>([]);
+
+  useEffect(() => {
+    const unsub = onSnapshot(collection(db, 'storeCategories'), snap => {
+      const list: { id: string; name: string; slug: string; sortOrder?: number }[] = [];
+      snap.forEach(d => list.push({ id: d.id, ...(d.data() as any) }));
+      list.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+      setStoreCats(list);
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     if (!isEdit || !productId) { setLoading(false); return; }
@@ -155,6 +169,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
         } else {
           setRequiredFields([]);
         }
+        setFaqs(Array.isArray(data.faqs) ? data.faqs : []);
 
         // Initialize stock mode & unlimitedStock correctly
         if (data.stockType === 'units') {
@@ -770,6 +785,9 @@ export default function ProductForm({ productId }: ProductFormProps) {
       requiredFields: requiresCustomerInfo ? requiredFields.filter(f => f.label.trim()) : [],
       hasWarranty: Boolean(form.hasWarranty),
       warrantyText: (form.warrantyText || '').trim(),
+      faqs: faqs
+        .filter(f => f.question.trim() && f.answer.trim())
+        .map(f => ({ question: f.question.trim(), answer: f.answer.trim() })),
       currency: 'dzd',
       image: cleanImg,
       imageUrl: cleanImg,
@@ -972,14 +990,35 @@ export default function ProductForm({ productId }: ProductFormProps) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className={labelCls}>التصنيف</label>
-                <select className={inputCls} value={form.category || ''} onChange={e => set('category', e.target.value)}>
+                <select
+                  className={inputCls}
+                  value={form.category || ''}
+                  onChange={e => {
+                    const val = e.target.value;
+                    const matched = storeCats.find(c => c.name === val || c.slug === val);
+                    set('category', val);
+                    if (matched) {
+                      set('type', matched.slug);
+                    }
+                  }}
+                >
                   <option value="">— بدون تصنيف —</option>
-                  <option value="شحن ألعاب">🎮 شحن ألعاب</option>
-                  <option value="منتجات رقمية">منتجات رقمية</option>
-                  <option value="اشتراكات">اشتراكات</option>
-                  <option value="كتب">كتب</option>
-                  <option value="قوالب">قوالب</option>
-                  <option value="دورات">دورات</option>
+                  {storeCats.length > 0 ? (
+                    <>
+                      {storeCats.map(c => (
+                        <option key={c.id} value={c.name}>{c.name}</option>
+                      ))}
+                      {form.category && !storeCats.some(c => c.name === form.category) && (
+                        <option value={form.category}>{form.category}</option>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <option value="منتجات رقمية">منتجات رقمية</option>
+                      <option value="اشتراكات">اشتراكات</option>
+                      <option value="شحن ألعاب">شحن ألعاب</option>
+                    </>
+                  )}
                 </select>
               </div>
               <div>
@@ -2231,6 +2270,90 @@ export default function ProductForm({ productId }: ProductFormProps) {
                 onChange={e => set('warrantyText', e.target.value)}
                 placeholder="مثال: ضمان رسمي كامل طوال مدة الاشتراك (اختياري)"
               />
+            )}
+          </div>
+
+          <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-md p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-[var(--admin-border)] pb-2">
+              <div className="flex items-center gap-2">
+                <span className="text-emerald-500">❓</span>
+                <h2 className="text-sm font-semibold text-[var(--admin-text)]">الأسئلة الشائعة للمنتج (FAQ)</h2>
+                {faqs.length > 0 && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+                    {faqs.length}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setFaqs(prev => [...prev, { question: '', answer: '' }])}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>إضافة سؤال</span>
+              </button>
+            </div>
+            <p className="text-xs text-[var(--admin-text-muted)]">
+              أضف أسئلة وأجوبة مخصصة لهذا المنتج؛ تظهر أسفل صفحة المنتج بتصميم قائمة قابلة للفتح والطي. (إذا تُركت فارغة تظهر الأسئلة الافتراضية للمتجر)
+            </p>
+            {faqs.length > 0 && (
+              <div className="space-y-3">
+                {faqs.map((item, idx) => (
+                  <div key={idx} className="p-3 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg)] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-[var(--admin-text-muted)]">سؤال #{idx + 1}</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => setFaqs(prev => {
+                            const next = [...prev];
+                            [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                            return next;
+                          })}
+                          className="p-1 rounded text-[var(--admin-text-muted)] hover:text-[var(--admin-text)] disabled:opacity-30 cursor-pointer"
+                          title="تحريك للأعلى"
+                        >
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === faqs.length - 1}
+                          onClick={() => setFaqs(prev => {
+                            const next = [...prev];
+                            [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                            return next;
+                          })}
+                          className="p-1 rounded text-[var(--admin-text-muted)] hover:text-[var(--admin-text)] disabled:opacity-30 cursor-pointer"
+                          title="تحريك للأسفل"
+                        >
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFaqs(prev => prev.filter((_, i) => i !== idx))}
+                          className="p-1 rounded text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                          title="حذف السؤال"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      className={inputCls}
+                      value={item.question}
+                      onChange={e => setFaqs(prev => prev.map((f, i) => i === idx ? { ...f, question: e.target.value } : f))}
+                      placeholder="السؤال (مثال: هل يتم التفعيل على حسابي الشخصي؟)"
+                    />
+                    <textarea
+                      className={inputCls + ' h-20 resize-y'}
+                      value={item.answer}
+                      onChange={e => setFaqs(prev => prev.map((f, i) => i === idx ? { ...f, answer: e.target.value } : f))}
+                      placeholder="الإجابة التفصيلية..."
+                    />
+                  </div>
+                ))}
+              </div>
             )}
           </div>
 

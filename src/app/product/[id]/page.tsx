@@ -559,7 +559,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const activeWarrantyText =
     (selectedVariant?.warrantyText || product.warrantyText || '').trim() ||
     (lang === 'ar' ? 'ضمان رسمي كامل طوال مدة الاشتراك' : lang === 'fr' ? 'Garantie officielle complète' : 'Full official warranty for the entire duration');
-  const faqItems = PRODUCT_FAQ_ITEMS[lang] || PRODUCT_FAQ_ITEMS.ar;
+  const customFaqs = Array.isArray(product.faqs)
+    ? product.faqs
+        .filter((f) => f && f.question?.trim() && f.answer?.trim())
+        .map((f) => ({ q: f.question.trim(), a: f.answer.trim() }))
+    : [];
+  const faqItems = customFaqs.length > 0 ? customFaqs : (PRODUCT_FAQ_ITEMS[lang] || PRODUCT_FAQ_ITEMS.ar);
 
   const checkoutHref = isOutOfStock
     ? '#'
@@ -1797,26 +1802,27 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       )}
 
       {/* ── FAQ ACCORDION SECTION ── */}
-      <div className="mt-10 bg-[var(--store-card)] border border-[var(--store-border)] rounded-3xl p-6 sm:p-8 space-y-4 shadow-sm">
-        <h2 className="text-lg sm:text-xl font-black text-[var(--store-text)] flex items-center gap-2">
-          <HelpCircle className="w-5 h-5 text-emerald-500 shrink-0" />
-          <span>{lang === 'ar' ? 'الأسئلة الشائعة حول الخدمة' : lang === 'fr' ? 'Questions fréquentes' : 'Frequently Asked Questions'}</span>
+      <div className="mt-12 space-y-4">
+        <h2 className="text-lg sm:text-2xl font-black text-[var(--store-text)]">
+          {lang === 'ar' ? 'الأسئلة الشائعة' : lang === 'fr' ? 'Questions fréquentes' : 'Frequently Asked Questions'}
         </h2>
-        <div className="space-y-2.5">
+        <div className="rounded-2xl border border-[var(--store-border)] bg-[var(--store-card)] divide-y divide-[var(--store-border)] overflow-hidden shadow-sm">
           {faqItems.map((item, idx) => {
             const isOpen = openFaqIndex === idx;
             return (
-              <div key={idx} className="border border-[var(--store-border)] rounded-2xl overflow-hidden bg-[var(--store-bg)]">
+              <div key={idx} className="transition-colors">
                 <button
                   type="button"
                   onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-start text-xs sm:text-sm font-bold text-[var(--store-text)] hover:bg-[var(--store-card)] transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-4 px-5 py-4 text-start hover:bg-[var(--store-hover)]/50 transition-colors cursor-pointer"
                 >
-                  <span>{item.q}</span>
-                  <ChevronDown className={`w-4 h-4 text-emerald-500 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+                  <span className="text-sm sm:text-base font-bold text-[var(--store-text)] leading-snug">
+                    {item.q}
+                  </span>
+                  <ChevronDown className={`w-4 h-4 text-[var(--store-text-muted)] shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {isOpen && (
-                  <div className="px-4 pb-4 pt-1 text-xs sm:text-sm text-[var(--store-text-muted)] leading-relaxed border-t border-[var(--store-border)]">
+                  <div className="px-5 pb-4 -mt-1 text-xs sm:text-sm text-[var(--store-text-muted)] leading-relaxed whitespace-pre-line">
                     {item.a}
                   </div>
                 )}

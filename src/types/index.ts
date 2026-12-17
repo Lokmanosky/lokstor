@@ -1,6 +1,8 @@
 export interface ProductVariant {
   id: string;
   name: string;        // e.g. "80 CP", "420 CP", "تذكرة أسبوعية"
+  nameEn?: string;
+  nameFr?: string;
   price: number;       // e.g. 290
   priceUsd?: number;   // e.g. 1.16
   originalPrice?: number;
@@ -8,8 +10,12 @@ export interface ProductVariant {
   image?: string;      // icon or image URL
   badge?: string;      // e.g. "الأكثر طلباً", "توفير"
   description?: string; // Optional independent description for this specific option
+  descriptionEn?: string;
+  descriptionFr?: string;
   hasWarranty?: boolean; // Optional per-variant warranty toggle
   warrantyText?: string; // Optional per-variant warranty text
+  warrantyTextEn?: string;
+  warrantyTextFr?: string;
   stock?: number;      // Optional per-variant stock count
   unlimitedStock?: boolean; // Optional per-variant unlimited stock flag
   inStock?: boolean;
@@ -26,7 +32,11 @@ export interface GameFieldRequirement {
 export interface Product {
   id: string;
   name: string;
+  nameEn?: string;
+  nameFr?: string;
   description: string;
+  descriptionEn?: string;
+  descriptionFr?: string;
   price: number; // Price in DZD (د.ج)
   priceUsd?: number; // Price in USD ($)
   dollarRate?: number; // USD exchange rate in DZD (e.g. 250)
@@ -51,9 +61,18 @@ export interface Product {
   requiresCustomerInfo?: boolean;
   requiredFields?: GameFieldRequirement[];
   features?: string[];
+  featuresEn?: string[];
+  featuresFr?: string[];
   hasWarranty?: boolean;
   warrantyText?: string;
+  warrantyTextEn?: string;
+  warrantyTextFr?: string;
+  faqs?: { question: string; answer: string }[];
+  faqsEn?: { question: string; answer: string }[];
+  faqsFr?: { question: string; answer: string }[];
   deliveryTime?: string;
+  deliveryTimeEn?: string;
+  deliveryTimeFr?: string;
   fileType?: string; // PDF, ZIP, Template, etc.
   telegramLink?: string;
   sortOrder?: number;

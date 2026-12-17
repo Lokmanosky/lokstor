@@ -84,7 +84,7 @@ export function MobileBottomNav() {
           1. Quick Search Overlay (Mobile)
       ───────────────────────────────────────────────────────────── */}
       {searchModalOpen && (
-        <div className="fixed inset-0 z-50 md:hidden bg-slate-950/60 backdrop-blur-md flex flex-col justify-end transition-opacity">
+        <div className="fixed inset-0 z-50 md:hidden bg-[rgba(0,0,0,0.6)] backdrop-blur-md flex flex-col justify-end transition-opacity">
           <div
             className="bg-[var(--store-card)] border-t border-[var(--store-border)] rounded-t-3xl p-5 shadow-2xl space-y-4 max-h-[85vh] flex flex-col animate-in slide-in-from-bottom duration-200"
             dir={lang === 'ar' ? 'rtl' : 'ltr'}
@@ -112,7 +112,7 @@ export function MobileBottomNav() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={lang === 'ar' ? 'اكتب اسم المنتج، اللعبة، أو البطاقة...' : 'Rechercher un produit...'}
-                className="w-full bg-[var(--store-bg)] border border-[var(--store-border)] rounded-2xl py-3.5 pr-11 pl-4 text-xs font-semibold text-[var(--store-text)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                className="w-full bg-[var(--store-bg)] dark:bg-[var(--surface-2)] border border-[var(--border,var(--store-border))] rounded-2xl py-3.5 pr-11 pl-4 text-xs font-semibold text-[var(--store-text)] placeholder:text-slate-400 focus:outline-none focus:border-[var(--accent,#10B981)] focus:ring-2 focus:ring-[var(--accent-soft,rgba(16,185,129,0.2))] transition-all"
               />
               <Search className="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               {searchQuery && (

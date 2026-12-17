@@ -174,7 +174,7 @@ function NavBar() {
   const { requestPermission, permissionStatus } = usePushNotifications();
 
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -312,9 +312,20 @@ function NavBar() {
   useEffect(() => {
     try {
       const savedTheme = localStorage.getItem('store-theme') as 'light' | 'dark' | null;
-      const isDark = savedTheme ? savedTheme === 'dark' : document.documentElement.classList.contains('dark');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = savedTheme ? savedTheme === 'dark' : prefersDark;
       setTheme(isDark ? 'dark' : 'light');
       document.documentElement.classList.toggle('dark', isDark);
+
+      const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+      const onSystemThemeChange = (e: MediaQueryListEvent) => {
+        if (!localStorage.getItem('store-theme')) {
+          setTheme(e.matches ? 'dark' : 'light');
+          document.documentElement.classList.toggle('dark', e.matches);
+        }
+      };
+      mq?.addEventListener?.('change', onSystemThemeChange);
+      return () => mq?.removeEventListener?.('change', onSystemThemeChange);
     } catch {
       const isDark = document.documentElement.classList.contains('dark');
       setTheme(isDark ? 'dark' : 'light');
@@ -454,7 +465,7 @@ function NavBar() {
           </Link>
           
           {/* Menu Links with Category Filter (synced dynamically with storeCategories, text only) */}
-          <nav className="hidden md:flex items-center gap-3.5 lg:gap-4 text-sm font-medium text-[var(--store-text-muted)] min-w-0 flex-1 overflow-x-auto no-scrollbar py-1">
+          <nav className="hidden md:flex items-center gap-3.5 lg:gap-4 text-sm font-medium text-[var(--store-text)] dark:text-white min-w-0 flex-1 overflow-x-auto no-scrollbar py-1">
             <Link href="/?tab=all" onClick={() => handleNavCategory('all')} className="hover:text-[var(--store-text)] transition-colors whitespace-nowrap">
               {t('nav.all')}
             </Link>
@@ -511,7 +522,7 @@ function NavBar() {
           {/* Search Panel below top bar */}
           {isSearchFocused && (
             <>
-              <div className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[1px]" onClick={() => setIsSearchFocused(false)} />
+              <div className="fixed inset-0 z-40 bg-[rgba(0,0,0,0.6)] backdrop-blur-[1px]" onClick={() => setIsSearchFocused(false)} />
               <div className="fixed top-[72px] left-1/2 -translate-x-1/2 w-[92vw] max-w-2xl bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl shadow-2xl overflow-hidden z-50 p-4 space-y-3 max-h-[75vh] overflow-y-auto">
                 {/* Search Input inside opened bar */}
                 <form onSubmit={handleSearch} className="relative flex items-center gap-2">
@@ -525,7 +536,7 @@ function NavBar() {
                         if (e.key === 'Escape') setIsSearchFocused(false);
                       }}
                       placeholder={t('nav.search')}
-                      className="w-full bg-[var(--store-bg)] border border-[var(--store-border)] text-sm text-[var(--store-text)] rounded-xl px-4 py-2.5 pl-9 pr-10 focus:outline-none focus:border-emerald-500 transition-colors placeholder:text-[var(--store-text-muted)]"
+                      className="w-full bg-[var(--store-bg)] dark:bg-[var(--surface-2)] border border-[var(--border,var(--store-border))] text-sm text-[var(--store-text)] rounded-xl px-4 py-2.5 pl-9 pr-10 focus:outline-none focus:border-[var(--accent,#10B981)] transition-colors placeholder:text-[var(--store-text-muted)]"
                     />
                     <Search className="w-4 h-4 text-emerald-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     {searchQuery && (
