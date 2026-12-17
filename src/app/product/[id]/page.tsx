@@ -452,6 +452,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
     setDiscountError('');
   };
 
+  const groupedVariants = useMemo(
+    () => groupVariantsByTypeAndDuration(activeVariants, product?.name),
+    [activeVariants, product?.name]
+  );
+
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
@@ -487,10 +492,6 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   const activeDescription = (selectedVariant?.description || '').trim() || product.description;
   const parsedDescription = parseProductDescription(activeDescription, product.features);
-  const groupedVariants = useMemo(
-    () => groupVariantsByTypeAndDuration(activeVariants, product.name),
-    [activeVariants, product.name]
-  );
   const deliveryTimeText =
     ((product as Product & { deliveryTime?: string }).deliveryTime || '').trim() ||
     (lang === 'ar' ? 'وقت التسليم: فوري / خلال دقائق' : lang === 'fr' ? 'Livraison : instantanée / en quelques minutes' : 'Delivery: Instant / within minutes');
