@@ -981,7 +981,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                     : typeof product.stock === 'number' && product.stock <= 0))
             );
             return (
-              <div key={product.id} className="group store-card rounded-2xl overflow-hidden flex flex-col h-full border border-[var(--store-border)] hover:border-[var(--store-primary)]/50 transition-all duration-300">
+              <div key={product.id} className={`group store-card rounded-2xl overflow-hidden flex flex-col h-full border border-[var(--store-border)] transition-all duration-300 ${outOfStock ? 'opacity-80 grayscale-[75%] hover:border-rose-500/40' : 'hover:border-[var(--store-primary)]/50'}`}>
                 <Link href={`/product/${product.id}`} className="block relative bg-[var(--store-bg)]" aria-label={product.name}>
                   <div className="aspect-square w-full relative overflow-hidden flex items-center justify-center bg-[var(--store-bg)]">
                     <img
@@ -990,8 +990,15 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                       loading="lazy"
                       width={400}
                       height={400}
-                      className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+                      className={`w-full h-full object-contain transition-transform duration-300 ${outOfStock ? 'grayscale opacity-65' : 'group-hover:scale-105'}`}
                     />
+                    {outOfStock && (
+                      <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] flex items-center justify-center z-10 pointer-events-none">
+                        <span className="px-3 py-1.5 rounded-xl bg-rose-600/95 text-white text-xs font-black shadow-lg border border-white/15">
+                          {t('store.outOfStock')}
+                        </span>
+                      </div>
+                    )}
                     <div className="absolute top-2.5 left-2.5 z-10 pointer-events-none">
                       <span className="bg-black/75 backdrop-blur-md border border-white/10 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
                         {product.category === 'شحن ألعاب' || product.type === 'games' ? t('badge.games') : (product.type === 'digital' ? t('badge.digital') : t('badge.sub'))}

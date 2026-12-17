@@ -21,6 +21,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
   const [loading, setLoading] = useState(isEdit);
   const [initialProduct, setInitialProduct] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveToast, setSaveToast] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
   const [images, setImages] = useState<string[]>([]);
   const [newImageUrl, setNewImageUrl] = useState('');
@@ -873,6 +874,14 @@ export default function ProductForm({ productId }: ProductFormProps) {
           },
           metadata: { priceChanged, dollarRateChanged, imagesChanged, oldPrice, newPrice, oldDollarRate, newDollarRate, stockType: cleanPayload.stockType }
         });
+
+        setInitialProduct({
+          ...(cleanPayload as unknown as Product),
+          id: productId,
+          images: cleanImages,
+        });
+        setSaveToast(true);
+        setTimeout(() => setSaveToast(false), 3500);
       } else {
         const newDocRef = await addDoc(collection(db, 'products'), { ...cleanPayload, createdAt: Date.now() });
         await setDoc(doc(db, 'productUnits', newDocRef.id), unitsPayload);
@@ -886,8 +895,8 @@ export default function ProductForm({ productId }: ProductFormProps) {
           targetName: cleanPayload.name,
           metadata: { price: cleanPayload.price, priceUsd: cleanPayload.priceUsd, dollarRate: cleanPayload.dollarRate, category: cleanPayload.category, imagesCount: cleanImages.length, stock: computedStock }
         });
+        router.push('/admin/products');
       }
-      router.push('/admin/products');
     } catch (err: any) {
       setError('فشل الحفظ في قاعدة البيانات: ' + err.message);
     } finally {
@@ -910,6 +919,18 @@ export default function ProductForm({ productId }: ProductFormProps) {
 
   return (
     <div className="space-y-6">
+      {saveToast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 bg-emerald-600 text-white px-5 py-3 rounded-xl shadow-2xl border border-emerald-400/40 text-sm font-bold animate-in fade-in slide-in-from-bottom duration-200">
+          <span>✅ تم حفظ تعديلات المنتج بنجاح!</span>
+          <button
+            type="button"
+            onClick={() => setSaveToast(false)}
+            className="text-white/80 hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
       {/* Header */}
       <div className="flex items-center gap-3">
         <button onClick={() => router.push('/admin/products')} className="text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]">
@@ -2193,10 +2214,10 @@ export default function ProductForm({ productId }: ProductFormProps) {
                 <path d="M22 2L11 13" />
                 <path d="M22 2L15 22L11 13L2 9L22 2Z" />
               </svg>
-              <span>زر التليجرام (Telegram Link)</span>
+              <span>زر التواصل (تلغرام أو واتساب)</span>
             </h2>
-            <p className="text-xs text-[var(--admin-text-muted)]">أدخل رابط التليجرام أو المعرف (مثال: https://t.me/username) ليظهر كزر تواصل في هذا المنتج</p>
-            <input className={inputCls} value={form.telegramLink || ''} onChange={e => set('telegramLink', e.target.value)} placeholder="https://t.me/..." />
+            <p className="text-xs text-[var(--admin-text-muted)]">أدخل رابط تلغرام (https://t.me/...) ليظهر باللون الأزرق أو رابط واتساب (https://wa.me/...) ليظهر باللون الأخضر</p>
+            <input className={inputCls} value={form.telegramLink || ''} onChange={e => set('telegramLink', e.target.value)} placeholder="https://t.me/... أو https://wa.me/..." />
           </div>
 
           <button

@@ -10,6 +10,7 @@ import { INITIAL_PRODUCTS } from '@/lib/seed-data';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n-context';
+import { useStoreSettings } from '@/lib/store-settings';
 import { parseProductDescription, formatOptionLabel, groupVariantsByTypeAndDuration, PRODUCT_FAQ_ITEMS } from './product-helpers';
 import { Star, 
   ArrowRight, 
@@ -58,6 +59,13 @@ const DEFAULT_COD_FIELDS: GameFieldRequirement[] = [
 export default function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: productId } = use(params);
   const { t, lang, localizeCategory, formatCurrency } = useTranslation();
+  const storeSettings = useStoreSettings();
+  const gateways = storeSettings.paymentGateways || {};
+  const chargilyOn = gateways.chargilyEnabled ?? true;
+  const oneclickOn = gateways.oneclickEnabled ?? true;
+  const binanceOn = gateways.binanceEnabled ?? true;
+  const redotpayOn = gateways.redotpayEnabled ?? true;
+  const cardsOn = chargilyOn || oneclickOn;
 
   const getCategoryName = (cat?: string) => {
     if (!cat) return '';
@@ -617,8 +625,15 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             <img
               src={productImages[activeImageIndex] || (product.imageUrl || product.image || '').replace(/^"+|"+$/g, '')}
               alt={`${product.name} - صورة ${activeImageIndex + 1}`}
-              className="w-full h-auto max-h-[460px] object-contain object-center transition-all duration-300 group-hover:scale-[1.01]"
+              className={`w-full h-auto max-h-[460px] object-contain object-center transition-all duration-300 ${isOutOfStock ? 'grayscale opacity-65' : 'group-hover:scale-[1.01]'}`}
             />
+            {isOutOfStock && (
+              <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] flex items-center justify-center z-10 pointer-events-none">
+                <span className="px-4 py-2 rounded-xl bg-rose-600/95 text-white text-sm font-black shadow-xl border border-white/15">
+                  {t('product.outOfStock')}
+                </span>
+              </div>
+            )}
 
             {/* Multiple images navigation arrows */}
             {productImages.length > 1 && (
@@ -815,9 +830,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                     {selectedVariant.originalPrice.toLocaleString('en-US')} {t('common.currency')}
                   </span>
                 )}
-                <span className="text-xs font-bold text-[var(--store-text-muted)] tabular-nums">
-                  (~{selectedVariant && (selectedVariant as any).priceUsd ? (selectedVariant as any).priceUsd : (product as any)?.priceUsd && !selectedVariant ? (product as any).priceUsd : Math.round((displayPrice / ((product as any)?.dollarRate || 250)) * 100) / 100}$)
-                </span>
+                {Boolean(product.enableUsdPricing) && (
+                  <span className="text-xs font-bold text-[var(--store-text-muted)] tabular-nums">
+                    (~{selectedVariant && (selectedVariant as any).priceUsd ? (selectedVariant as any).priceUsd : (product as any)?.priceUsd && !selectedVariant ? (product as any).priceUsd : Math.round((displayPrice / ((product as any)?.dollarRate || 250)) * 100) / 100}$)
+                  </span>
+                )}
               </div>
 
               {(() => {
@@ -844,10 +861,16 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                   <span>{lang === 'ar' ? 'ضمان طوال المدة' : lang === 'fr' ? 'Garantie complète' : 'Full Warranty'}</span>
                 </span>
               )}
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/25">
-                <Lock className="w-3 h-3" />
-                <span>{lang === 'ar' ? 'دفع آمن CIB / الذهبية' : lang === 'fr' ? 'Paiement CIB / Edahabia' : 'Secure CIB / Edahabia'}</span>
-              </span>
+              {(cardsOn || binanceOn || redotpayOn) && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/25">
+                  <Lock className="w-3 h-3" />
+                  <span>
+                    {cardsOn
+                      ? (lang === 'ar' ? 'دفع آمن CIB / الذهبية' : lang === 'fr' ? 'Paiement CIB / Edahabia' : 'Secure CIB / Edahabia')
+                      : (lang === 'ar' ? 'دفع إلكتروني آمن' : lang === 'fr' ? 'Paiement sécurisé' : 'Secure Payment')}
+                  </span>
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[var(--store-card)] text-[var(--store-text-muted)] border border-[var(--store-border)]">
                 <Clock className="w-3 h-3 text-emerald-500" />
                 <span>{deliveryTimeText}</span>
@@ -1330,37 +1353,73 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               </button>
             </div>
 
-            {/* Telegram Contact Button */}
-            {Boolean(product.telegramLink || isGameProduct || (product?.name && (product.name.toLowerCase().includes('telegram') || product.name.includes('تلغرام') || product.name.includes('تيليجرام')))) && (
-              <a 
-                href={product.telegramLink ? (product.telegramLink.startsWith('http') ? product.telegramLink : `https://${product.telegramLink}`) : "https://t.me/Loktech"} 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="w-full mt-2 sm:mt-3 py-2.5 sm:py-3 px-3 sm:px-4 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 text-white font-bold text-xs sm:text-sm transition-all shadow-md hover:shadow-lg text-center"
-                style={{ backgroundColor: '#24A1DE' }}
-              >
-                <Send className="w-4 h-4 sm:w-5 sm:h-5 -rotate-45 shrink-0" />
-                <span>{t('product.telegramContact')}</span>
-              </a>
-            )}
-
-            {/* Accepted Payment Methods Strip */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
-              {[
-                { label: lang === 'ar' ? 'البطاقة الذهبية' : 'Edahabia', cls: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25' },
-                { label: 'CIB', cls: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25' },
-                { label: 'OneClick', cls: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/25' },
-                { label: 'Binance Pay', cls: 'bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-500/25' },
-                { label: 'RedotPay', cls: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25' },
-              ].map((pm) => (
-                <span
-                  key={pm.label}
-                  className={`text-[10px] sm:text-[11px] font-black px-2.5 py-1 rounded-lg border ${pm.cls}`}
+            {/* Unified Contact Button (Blue for Telegram, Green for WhatsApp) */}
+            {Boolean(product.telegramLink || isGameProduct || (product?.name && (product.name.toLowerCase().includes('telegram') || product.name.includes('تلغرام') || product.name.includes('تيليجرام')))) && (() => {
+              const rawContact = (product.telegramLink || 'https://t.me/Loktech').trim();
+              const contactHref = rawContact.startsWith('http') ? rawContact : `https://${rawContact}`;
+              const isWhatsApp = /wa\.me|whatsapp\.com/i.test(contactHref);
+              return (
+                <a
+                  href={contactHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full mt-2 sm:mt-3 py-2.5 sm:py-3 px-4 rounded-xl flex items-center justify-between gap-3 text-white font-bold text-xs sm:text-sm transition-all shadow-md hover:shadow-lg hover:opacity-95"
+                  style={{ backgroundColor: isWhatsApp ? '#25D366' : '#24A1DE' }}
                 >
-                  {pm.label}
-                </span>
-              ))}
-            </div>
+                  <div className="flex items-center gap-2.5">
+                    {isWhatsApp ? (
+                      <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 shrink-0">
+                        <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-1-.328-1.719-.641-3.016-1.297-4.984-4.328-5.141-4.531-.141-.203-1.219-1.625-1.219-3.109s.766-2.203 1.047-2.5c.266-.297.594-.375.797-.375.203 0 .391.016.563.016.188 0 .438-.078.688.516.25.609.859 2.094.938 2.25.078.156.125.344.016.547-.094.203-.156.328-.313.5-.156.188-.328.406-.469.547-.156.156-.328.328-.141.656.188.313.844 1.391 1.813 2.25 1.25 1.109 2.297 1.453 2.609 1.609.313.156.5.141.688-.078.188-.219.797-.922 1.016-1.234.203-.313.422-.266.703-.156.281.094 1.797.844 2.109 1 .313.156.516.234.594.359.078.125.078.734-.172 1.438z" />
+                      </svg>
+                    ) : (
+                      <Send className="w-4 h-4 sm:w-5 sm:h-5 -rotate-45 shrink-0" />
+                    )}
+                    <span className="text-start">
+                      {lang === 'ar'
+                        ? `اسأل قبل الشراء · تواصل معنا عبر ${isWhatsApp ? 'واتساب' : 'تلغرام'}`
+                        : lang === 'fr'
+                        ? `Question avant achat · Contacter sur ${isWhatsApp ? 'WhatsApp' : 'Telegram'}`
+                        : `Ask before buying · Message us on ${isWhatsApp ? 'WhatsApp' : 'Telegram'}`}
+                    </span>
+                  </div>
+                  <ChevronLeft className={`w-4 h-4 shrink-0 ${lang !== 'ar' ? 'rotate-180' : ''}`} />
+                </a>
+              );
+            })()}
+
+            {/* Accepted Payment Methods Strip (dynamically reflects enabled gateways from Store Settings) */}
+            {(() => {
+              const enabledPaymentPills = [
+                ...(cardsOn
+                  ? [
+                      { label: lang === 'ar' ? 'البطاقة الذهبية' : 'Edahabia', cls: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25' },
+                      { label: 'CIB', cls: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25' },
+                    ]
+                  : []),
+                ...(oneclickOn
+                  ? [{ label: 'OneClick', cls: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/25' }]
+                  : []),
+                ...(binanceOn
+                  ? [{ label: 'Binance Pay', cls: 'bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-500/25' }]
+                  : []),
+                ...(redotpayOn
+                  ? [{ label: 'RedotPay', cls: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25' }]
+                  : []),
+              ];
+              if (enabledPaymentPills.length === 0) return null;
+              return (
+                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
+                  {enabledPaymentPills.map((pm) => (
+                    <span
+                      key={pm.label}
+                      className={`text-[10px] sm:text-[11px] font-black px-2.5 py-1 rounded-lg border ${pm.cls}`}
+                    >
+                      {pm.label}
+                    </span>
+                  ))}
+                </div>
+              );
+            })()}
 
             {/* 3-Step Order Delivery Roadmap ("كيف يوصلك طلبك؟") */}
             <div className="bg-[var(--store-bg)] border border-[var(--store-border)] rounded-2xl p-3.5 sm:p-4 space-y-3">
@@ -1401,29 +1460,6 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 ))}
               </div>
             </div>
-
-            {/* Pre-purchase Question Banner */}
-            <a
-              href={product.telegramLink ? (product.telegramLink.startsWith('http') ? product.telegramLink : `https://${product.telegramLink}`) : 'https://t.me/Loktech'}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-emerald-500/[0.08] border border-emerald-500/25 hover:border-emerald-500/50 transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
-                  <Send className="w-4 h-4 -rotate-45" />
-                </span>
-                <div>
-                  <p className="text-xs font-black text-[var(--store-text)]">
-                    {lang === 'ar' ? 'اسأل قبل الشراء' : lang === 'fr' ? 'Question avant achat ?' : 'Questions before buying?'}
-                  </p>
-                  <p className="text-[11px] text-[var(--store-text-muted)]">
-                    {lang === 'ar' ? 'تواصل معنا مباشرة على تلغرام للرد السريع' : 'Message us on Telegram for quick support'}
-                  </p>
-                </div>
-              </div>
-              <ChevronLeft className={`w-4 h-4 text-emerald-500 shrink-0 ${lang !== 'ar' ? 'rotate-180' : ''}`} />
-            </a>
           </div>
         </div>
 
@@ -1786,19 +1822,32 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               const rpDiscount = rp.originalPrice && rp.originalPrice > rpPrice
                 ? Math.round(((rp.originalPrice - rpPrice) / rp.originalPrice) * 100)
                 : 0;
+              const rpOutOfStock = Boolean(
+                rp.status === 'out_of_stock' ||
+                (rp.stockType === 'numeric'
+                  ? (!rp.unlimitedStock && typeof rp.stock === 'number' && rp.stock <= 0)
+                  : (rp.stockLinks && Array.isArray(rp.stockLinks) ? rp.stockLinks.length === 0 : typeof rp.stock === 'number' && rp.stock <= 0))
+              );
               return (
                 <Link
                   key={rp.id}
                   href={`/product/${rp.id}`}
-                  className="min-w-[68%] sm:min-w-0 snap-start bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl p-3 flex flex-col justify-between gap-2.5 hover:border-emerald-500/50 transition-all shadow-2xs group"
+                  className={`min-w-[68%] sm:min-w-0 snap-start bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl p-3 flex flex-col justify-between gap-2.5 transition-all shadow-2xs group ${rpOutOfStock ? 'opacity-80 grayscale-[75%] hover:border-rose-500/40' : 'hover:border-emerald-500/50'}`}
                 >
                   <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-[var(--store-bg)] flex items-center justify-center">
                     {rpImg && (
                       <img
                         src={rpImg}
                         alt={rp.name}
-                        className="w-full h-full object-contain p-1.5 group-hover:scale-105 transition-transform duration-300"
+                        className={`w-full h-full object-contain p-1.5 transition-transform duration-300 ${rpOutOfStock ? 'grayscale opacity-65' : 'group-hover:scale-105'}`}
                       />
+                    )}
+                    {rpOutOfStock && (
+                      <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] flex items-center justify-center z-10 pointer-events-none">
+                        <span className="px-2.5 py-1 rounded-lg bg-rose-600/95 text-white text-[10px] font-black shadow-md border border-white/15">
+                          {t('product.outOfStock')}
+                        </span>
+                      </div>
                     )}
                     {rpDiscount > 0 && (
                       <span className="absolute top-2 right-2 bg-red-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full">
