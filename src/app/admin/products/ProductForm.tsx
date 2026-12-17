@@ -749,6 +749,8 @@ export default function ProductForm({ productId }: ProductFormProps) {
           ? (v.originalPriceUsd !== undefined ? Number(v.originalPriceUsd) : (v.originalPrice ? Math.round((Number(v.originalPrice) / activeRate) * 100) / 100 : undefined))
           : undefined,
         ...(v.description?.trim() ? { description: v.description.trim() } : { description: '' }),
+        hasWarranty: Boolean(v.hasWarranty),
+        ...(v.warrantyText?.trim() ? { warrantyText: v.warrantyText.trim() } : { warrantyText: '' }),
       })) : [],
       requiresCustomerInfo: Boolean(requiresCustomerInfo),
       requiredFields: requiresCustomerInfo ? requiredFields.filter(f => f.label.trim()) : [],
@@ -1382,14 +1384,38 @@ export default function ProductForm({ productId }: ProductFormProps) {
                           <Trash2 className="w-4 h-4" />
                         </button>
                         </div>
-                        {/* Optional independent description for this variant */}
-                        <textarea
-                          rows={2}
-                          value={v.description || ''}
-                          onChange={e => updateVariant(idx, 'description' as keyof ProductVariant, e.target.value)}
-                          placeholder="وصف مستقل لهذه الباقة فقط (اختياري — اتركه فارغاً لاستخدام الوصف الموحد للمنتج)"
-                          className={inputCls + ' text-[11px] resize-y w-full'}
-                        />
+                        {/* Optional independent description & warranty toggle for this variant */}
+                        <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                          <textarea
+                            rows={2}
+                            value={v.description || ''}
+                            onChange={e => updateVariant(idx, 'description' as keyof ProductVariant, e.target.value)}
+                            placeholder="وصف مستقل لهذه الباقة فقط (اختياري — اتركه فارغاً لاستخدام الوصف الموحد للمنتج)"
+                            className={inputCls + ' text-[11px] resize-y flex-1'}
+                          />
+                          <div className="flex flex-col gap-1.5 shrink-0 sm:w-48">
+                            <label className="inline-flex items-center gap-2 px-2.5 py-2 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-card)] cursor-pointer text-[11px] font-bold">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(v.hasWarranty)}
+                                onChange={e => updateVariant(idx, 'hasWarranty' as keyof ProductVariant, e.target.checked)}
+                                className="w-3.5 h-3.5 accent-emerald-500 rounded cursor-pointer"
+                              />
+                              <span className={v.hasWarranty ? 'text-emerald-500' : 'text-[var(--admin-text-muted)]'}>
+                                {v.hasWarranty ? '🛡️ مشمول بالضمان' : 'بدون ضمان'}
+                              </span>
+                            </label>
+                            {v.hasWarranty && (
+                              <input
+                                type="text"
+                                value={v.warrantyText || ''}
+                                onChange={e => updateVariant(idx, 'warrantyText' as keyof ProductVariant, e.target.value)}
+                                placeholder="نص الضمان (اختياري)"
+                                className={inputCls + ' text-[11px]'}
+                              />
+                            )}
+                          </div>
+                        </div>
                       </div>
                     ))}
                   </div>

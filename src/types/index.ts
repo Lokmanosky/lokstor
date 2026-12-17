@@ -8,6 +8,8 @@ export interface ProductVariant {
   image?: string;      // icon or image URL
   badge?: string;      // e.g. "الأكثر طلباً", "توفير"
   description?: string; // Optional independent description for this specific option
+  hasWarranty?: boolean; // Optional per-variant warranty toggle
+  warrantyText?: string; // Optional per-variant warranty text
   inStock?: boolean;
 }
 

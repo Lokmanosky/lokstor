@@ -524,6 +524,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const deliveryTimeText =
     ((product as Product & { deliveryTime?: string }).deliveryTime || '').trim() ||
     (lang === 'ar' ? 'وقت التسليم: فوري / خلال دقائق' : lang === 'fr' ? 'Livraison : instantanée / en quelques minutes' : 'Delivery: Instant / within minutes');
+  const hasActiveWarranty = selectedVariant
+    ? (selectedVariant.hasWarranty !== undefined ? Boolean(selectedVariant.hasWarranty) : Boolean(product.hasWarranty))
+    : Boolean(product.hasWarranty);
+  const activeWarrantyText =
+    (selectedVariant?.warrantyText || product.warrantyText || '').trim() ||
+    (lang === 'ar' ? 'ضمان رسمي كامل طوال مدة الاشتراك' : lang === 'fr' ? 'Garantie officielle complète' : 'Full official warranty for the entire duration');
   const faqItems = PRODUCT_FAQ_ITEMS[lang] || PRODUCT_FAQ_ITEMS.ar;
 
   const checkoutHref = isOutOfStock
@@ -741,13 +747,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                   </span>
                   <span>{lang === 'ar' ? 'تفعيل وتسليم رقمي سريع فور تأكيد الدفع' : 'Fast digital delivery right after payment'}</span>
                 </div>
-                {Boolean(product.hasWarranty) && (
+                {hasActiveWarranty && (
                   <div className="flex items-center gap-2.5 bg-[var(--store-bg)] border border-emerald-500/25 rounded-xl px-3 py-2">
                     <span className="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
                       <ShieldCheck className="w-3.5 h-3.5" />
                     </span>
                     <span className="text-[var(--store-text)] font-semibold">
-                      {(product.warrantyText || '').trim() || (lang === 'ar' ? 'ضمان رسمي كامل طوال مدة الاشتراك المحددة' : 'Full official warranty for the entire duration')}
+                      {activeWarrantyText}
                     </span>
                   </div>
                 )}
@@ -832,7 +838,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 <Zap className="w-3 h-3" />
                 <span>{lang === 'ar' ? 'تسليم فوري' : lang === 'fr' ? 'Livraison instantanée' : 'Instant Delivery'}</span>
               </span>
-              {Boolean(product.hasWarranty) && (
+              {hasActiveWarranty && (
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
                   <ShieldCheck className="w-3 h-3" />
                   <span>{lang === 'ar' ? 'ضمان طوال المدة' : lang === 'fr' ? 'Garantie complète' : 'Full Warranty'}</span>
@@ -1272,13 +1278,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
           {/* ── 8. Warranty Banner (only if product.hasWarranty) + Purchase CTA Buttons ── */}
           <div className="pt-3 border-t border-[var(--store-border)] space-y-3">
-            {Boolean(product.hasWarranty) && (
+            {hasActiveWarranty && (
               <div className="flex items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
                 <div className="flex items-center gap-2.5 text-xs sm:text-sm font-black text-[var(--store-text)]">
                   <span className="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-500 flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-4 h-4" />
                   </span>
-                  <span>{(product.warrantyText || '').trim() || (lang === 'ar' ? 'ضمان رسمي كامل طوال مدة الاشتراك' : 'Full Official Warranty')}</span>
+                  <span>{activeWarrantyText}</span>
                 </div>
                 <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-500 border border-emerald-500/30 shrink-0">
                   {lang === 'ar' ? 'مشمول مجاناً ✨' : 'Included ✨'}
