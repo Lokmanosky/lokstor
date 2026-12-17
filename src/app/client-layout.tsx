@@ -1266,20 +1266,20 @@ function Footer() {
               <img 
                 src={s.logoImageUrl || '/logo-round.png'} 
                 alt={s.storeName || 'logo'} 
-                className="w-8 h-8 rounded-lg object-contain border border-[var(--store-border)] group-hover:scale-105 transition-transform" 
+                className="w-8 h-8 rounded-full object-cover group-hover:scale-105 transition-transform" 
               />
               <span className="font-bold text-sm tracking-wide text-[var(--store-text)] uppercase group-hover:text-emerald-500 transition-colors">{s.storeName}</span>
             </Link>
-            <p className="text-sm text-[var(--store-text-muted)] leading-relaxed mb-4">
+            <p className="text-sm text-[var(--store-text-muted)] leading-relaxed mb-3">
               {lang === 'ar' ? s.storeSubtitle : t('footer.subtitle')}
             </p>
+            <Link href="/redotpay-promo-code" className="inline-flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400 hover:underline font-bold transition-colors w-fit">
+              💳 {lang === 'ar' ? 'كود برومو RedotPay (LOKTECH)' : lang === 'fr' ? 'Code Promo RedotPay (LOKTECH)' : 'RedotPay Promo Code (LOKTECH)'}
+            </Link>
           </div>
 
           <div className="flex flex-col space-y-4">
             <Link href="/" className="text-sm text-[var(--store-text-muted)] hover:text-emerald-500 font-medium transition-colors w-fit">{t('common.home')}</Link>
-            <Link href="/redotpay-promo-code" className="text-sm text-emerald-600 dark:text-emerald-400 hover:underline font-bold transition-colors w-fit">
-              💳 {lang === 'ar' ? 'كود برومو RedotPay (LOKTECH)' : lang === 'fr' ? 'Code Promo RedotPay (LOKTECH)' : 'RedotPay Promo Code (LOKTECH)'}
-            </Link>
             <Link href="/about" className="text-sm text-[var(--store-text-muted)] hover:text-emerald-500 font-medium transition-colors w-fit">{t('footer.about')}</Link>
             <Link href="/terms" className="text-sm text-[var(--store-text-muted)] hover:text-emerald-500 font-medium transition-colors w-fit">{t('footer.terms')}</Link>
             <Link href="/shipping-returns" className="text-sm text-[var(--store-text-muted)] hover:text-emerald-500 font-medium transition-colors w-fit">{t('footer.shippingReturns')}</Link>
