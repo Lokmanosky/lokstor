@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { db } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { DEFAULT_STORE_FAQS, StoreFaqItem } from '@/lib/store-faq-defaults';
 import { logAdminActivity } from '@/lib/admin-logger';
@@ -14,6 +14,7 @@ export default function AdminFaqPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     getDoc(doc(db, 'settings', 'store'))
@@ -34,6 +35,7 @@ export default function AdminFaqPage() {
 
   const handleSave = async () => {
     setSaving(true);
+    setErrorMsg('');
     try {
       const cleaned = faqs
         .filter((f) => f.q.trim() && f.a.trim())
@@ -45,17 +47,42 @@ export default function AdminFaqPage() {
           ...(f.qFr?.trim() ? { qFr: f.qFr.trim() } : {}),
           ...(f.aFr?.trim() ? { aFr: f.aFr.trim() } : {}),
         }));
-      await setDoc(doc(db, 'settings', 'store'), { storeFaqs: cleaned }, { merge: true });
-      await logAdminActivity({
-        category: 'settings',
-        actionType: 'update',
-        title: 'تحديث الأسئلة الشائعة للمتجر',
-        description: `تم حفظ ${cleaned.length} سؤالاً في صفحة الأسئلة الشائعة`,
-        metadata: { count: cleaned.length },
-      });
+
+      const user = auth.currentUser;
+      if (user) {
+        const token = await user.getIdToken();
+        const res = await fetch('/api/admin/faq', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ storeFaqs: cleaned }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error || 'فشل الحفظ');
+        }
+      } else {
+        await setDoc(doc(db, 'settings', 'store'), { storeFaqs: cleaned }, { merge: true });
+      }
+
+      try {
+        await logAdminActivity({
+          category: 'settings',
+          actionType: 'update',
+          title: 'تحديث الأسئلة الشائعة للمتجر',
+          description: `تم حفظ ${cleaned.length} سؤالاً في صفحة الأسئلة الشائعة`,
+          metadata: { count: cleaned.length },
+        });
+      } catch {}
+
       setFaqs(cleaned);
       setSavedToast(true);
       setTimeout(() => setSavedToast(false), 3000);
+    } catch (err: any) {
+      console.error('FAQ save failed:', err);
+      setErrorMsg(err?.message || 'تعذّر حفظ التغييرات، تأكد من تسجيل الدخول بحساب الأدمن.');
     } finally {
       setSaving(false);
     }
@@ -123,6 +150,12 @@ export default function AdminFaqPage() {
           </button>
         </div>
       </div>
+
+      {errorMsg && (
+        <div className="p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-500 text-xs font-bold">
+          {errorMsg}
+        </div>
+      )}
 
       <div className="space-y-4">
         {faqs.map((item, idx) => (
