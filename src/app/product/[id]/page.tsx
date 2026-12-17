@@ -1,21 +1,20 @@
 'use client';
 
-import { use, useEffect, useState, useMemo } from 'react';
+import { use, useEffect, useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { db } from '@/lib/firebase';
-import { doc, getDoc, query, collection, where, onSnapshot, addDoc } from 'firebase/firestore';
+import { doc, query, collection, where, onSnapshot, limit } from 'firebase/firestore';
 import { Product, ProductVariant, GameFieldRequirement } from '@/types';
 import type { DiscountCode } from '@/types/discount';
 import { INITIAL_PRODUCTS } from '@/lib/seed-data';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n-context';
+import { parseProductDescription, formatOptionLabel, PRODUCT_FAQ_ITEMS } from './product-helpers';
 import { Star, 
   ArrowRight, 
   CheckCircle2, 
   ShieldCheck, 
-  Download, 
-  CreditCard, 
   Lock, 
   Ban, 
   ShoppingCart, 
@@ -25,16 +24,19 @@ import { Star,
   Sparkles, 
   Maximize2,
   ChevronLeft,
-  ChevronRight, 
+  ChevronRight,
+  ChevronDown,
   X, 
   ZoomIn, 
   ZoomOut, 
   LogIn, 
   ClipboardList, 
-  Layers,
   Send,
   Tag,
-  Loader2
+  Loader2,
+  Clock,
+  Zap,
+  HelpCircle,
 } from 'lucide-react';
 
 const DEFAULT_COD_VARIANTS: ProductVariant[] = [
@@ -88,6 +90,16 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [showAllDetails, setShowAllDetails] = useState(false);
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+  const [isLeftTaller, setIsLeftTaller] = useState(false);
+  const [isMainCtaVisible, setIsMainCtaVisible] = useState(true);
+
+  const leftColRef = useRef<HTMLDivElement>(null);
+  const rightColRef = useRef<HTMLDivElement>(null);
+  const mainCtaRef = useRef<HTMLAnchorElement>(null);
 
   const productImages: string[] = useMemo(() => {
     if (!product) return [];
@@ -164,6 +176,75 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
     });
     return () => unsub();
   }, [productId]);
+
+  // Fetch up to 4 related products from the same category
+  useEffect(() => {
+    if (!product?.category) {
+      setRelatedProducts([]);
+      return;
+    }
+    const q = query(
+      collection(db, 'products'),
+      where('category', '==', product.category),
+      limit(10)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list: Product[] = [];
+        snap.forEach((d) => {
+          const data = { id: d.id, ...d.data() } as Product;
+          if (data.id !== product.id && data.status !== 'draft' && data.status !== 'hidden') {
+            list.push(data);
+          }
+        });
+        if (list.length > 0) {
+          setRelatedProducts(list.slice(0, 4));
+        } else {
+          const fallback = INITIAL_PRODUCTS.filter(
+            (p) => p.category === product.category && p.id !== product.id
+          ).slice(0, 4);
+          setRelatedProducts(fallback);
+        }
+      },
+      () => {
+        const fallback = INITIAL_PRODUCTS.filter(
+          (p) => p.category === product.category && p.id !== product.id
+        ).slice(0, 4);
+        setRelatedProducts(fallback);
+      }
+    );
+    return () => unsub();
+  }, [product?.id, product?.category]);
+
+  // Sticky image column only if left column is taller on desktop
+  useEffect(() => {
+    const checkHeights = () => {
+      if (leftColRef.current && rightColRef.current) {
+        setIsLeftTaller(leftColRef.current.offsetHeight > rightColRef.current.offsetHeight + 24);
+      }
+    };
+    checkHeights();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(checkHeights);
+    if (leftColRef.current) observer.observe(leftColRef.current);
+    if (rightColRef.current) observer.observe(rightColRef.current);
+    return () => observer.disconnect();
+  }, [product?.id, showAllDetails, selectedVariant]);
+
+  // Track whether main CTA is visible so mobile sticky bar only shows when scrolled past
+  useEffect(() => {
+    const el = mainCtaRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsMainCtaVisible(entry.isIntersecting);
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [product?.id, loading]);
 
   // Determine active variants (from Firestore or default fallback for game recharge products)
   const isGameProduct = Boolean(
@@ -403,9 +484,60 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       : (product.stockLinks && Array.isArray(product.stockLinks) ? product.stockLinks.length === 0 : typeof product.stock === 'number' && product.stock <= 0))
   );
 
+  const parsedDescription = parseProductDescription(product.description, product.features);
+  const deliveryTimeText =
+    ((product as Product & { deliveryTime?: string }).deliveryTime || '').trim() ||
+    (lang === 'ar' ? 'وقت التسليم: فوري / خلال دقائق' : lang === 'fr' ? 'Livraison : instantanée / en quelques minutes' : 'Delivery: Instant / within minutes');
+  const faqItems = PRODUCT_FAQ_ITEMS[lang] || PRODUCT_FAQ_ITEMS.ar;
+
+  const checkoutHref = isOutOfStock
+    ? '#'
+    : `/checkout/${product.id}${selectedVariant ? `?variant=${selectedVariant.id}` : ''}${discountCode ? `${selectedVariant ? '&' : '?'}coupon=${discountCode.code}` : ''}`;
+
+  const handleCheckoutClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (isOutOfStock) {
+      e.preventDefault();
+      return;
+    }
+    if (activeRequiredFields.length > 0) {
+      const errors: Record<string, string> = {};
+      activeRequiredFields.forEach(f => {
+        if (f.required && !customFieldsData[f.id]?.trim()) {
+          errors[f.id] = t('product.fieldRequired');
+        }
+      });
+      if (Object.keys(errors).length > 0) {
+        e.preventDefault();
+        setFieldErrors(errors);
+        return;
+      }
+    }
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('lokstor_game_info', JSON.stringify(customFieldsData));
+      if (discountCode) {
+        sessionStorage.setItem('lokstor_discount', JSON.stringify({
+          code: discountCode.code,
+          id: discountCode.id,
+          type: discountCode.type,
+          value: discountCode.value,
+          discountedPrice,
+          originalPrice: displayPrice,
+          savings: savingsAmount,
+        }));
+      } else {
+        sessionStorage.removeItem('lokstor_discount');
+      }
+    }
+  };
+
+  const finalDisplayPrice = discountCode
+    ? discountedPrice
+    : selectedVariant
+    ? selectedVariant.price
+    : product.price;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 pb-28 md:pb-10" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       {/* Breadcrumb Navigation */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-semibold text-[var(--store-text-muted)]">
         <Link href="/" className="hover:text-[var(--store-text)] transition-colors">
@@ -423,11 +555,14 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         </span>
       </nav>
 
-      {/* Main 2-Column Section: Image on Right, Details on Left (in RTL) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      {/* Main 2-Column Section: Balanced Right (Image + Trust + Highlights) & Left (Purchase Card) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
         
-        {/* RIGHT COLUMN: Product Images Gallery */}
-        <div className="lg:col-span-5 space-y-3.5">
+        {/* RIGHT COLUMN (Image Gallery + Trust Box + Highlights below it) */}
+        <div
+          ref={rightColRef}
+          className={`order-1 lg:col-span-5 lg:col-start-1 space-y-4 ${isLeftTaller ? 'lg:sticky lg:top-24' : ''}`}
+        >
           {/* Main Selected Image */}
           <div 
             onClick={() => {
@@ -506,23 +641,71 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               ))}
             </div>
           )}
+
+          {/* Desktop: Trust Box + What You Get Features Card directly below Image */}
+          <div className="hidden lg:block space-y-4">
+            {/* Trust Box */}
+            <div className="bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl p-4 space-y-2.5 shadow-2xs">
+              <div className="flex items-center gap-2 text-xs font-black text-[var(--store-text)]">
+                <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+                <span>{lang === 'ar' ? 'لماذا تشتري من Lokstor؟' : lang === 'fr' ? 'Pourquoi acheter chez Lokstor ?' : 'Why buy from Lokstor?'}</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2 text-xs text-[var(--store-text-muted)]">
+                <div className="flex items-center gap-2">
+                  <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>{lang === 'ar' ? 'تفعيل وتسليم رقمي سريع فور تأكيد الدفع' : 'Fast digital delivery right after payment'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  <span>{lang === 'ar' ? 'ضمان رسمي كامل طوال مدة الاشتراك المحددة' : 'Full official warranty for the entire duration'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Lock className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                  <span>{lang === 'ar' ? 'دفع مشفر وآمن بالبطاقة الذهبية / CIB / Binance / RedotPay' : 'Secure payments via Edahabia, CIB, Binance & RedotPay'}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* "ما ستحصل عليه" Features Card (5-6 checkmark rows) */}
+            {parsedDescription.highlights.length > 0 && (
+              <div className="bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl p-4 space-y-3 shadow-2xs">
+                <h3 className="text-xs font-black text-[var(--store-text)] flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>{lang === 'ar' ? 'ما ستحصل عليه' : lang === 'fr' ? 'Ce que vous obtenez' : 'What you get'}</span>
+                </h3>
+                <div className="space-y-2">
+                  {parsedDescription.highlights.map((feat, idx) => (
+                    <div key={idx} className="flex items-start gap-2 text-xs text-[var(--store-text)] leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>{feat}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* LEFT COLUMN: Details Card (Title, Price, Variants Grid, Game Fields, CTA) */}
-        <div className="lg:col-span-7 bg-[var(--store-card)] border border-[var(--store-border)] rounded-3xl p-6 sm:p-8 space-y-5 shadow-sm">
+        {/* LEFT COLUMN: Details Card (Title, Price, Trust Strip, Options, Description Accordion, Coupon, CTA) */}
+        <div
+          ref={leftColRef}
+          className="order-2 lg:col-span-7 lg:col-start-6 bg-[var(--store-card)] border border-[var(--store-border)] rounded-3xl p-5 sm:p-8 space-y-5 shadow-sm"
+        >
           {/* 1. Title */}
           <h1 className="text-xl sm:text-2xl font-black text-[var(--store-text)] leading-snug tracking-tight">
             {product.name}
           </h1>
-          {/* Average Rating */}
-          <div className="flex items-center gap-2 mt-1">
-            <div className="flex items-center text-amber-400">
-              {[1,2,3,4,5].map(i => (
-                <Star key={i} className={`w-4 h-4 ${i <= (reviews.length > 0 ? Math.round(reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length) : 5) ? 'fill-current' : 'text-[var(--store-border)]'}`} />
-              ))}
+          {/* Average Rating (only when reviews > 0) */}
+          {reviews.length > 0 && (
+            <div className="flex items-center gap-2 -mt-2">
+              <div className="flex items-center text-amber-400">
+                {[1,2,3,4,5].map(i => (
+                  <Star key={i} className={`w-4 h-4 ${i <= Math.round(reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length) ? 'fill-current' : 'text-[var(--store-border)]'}`} />
+                ))}
+              </div>
+              <span className="text-xs sm:text-sm font-bold text-[var(--store-text-muted)]">({reviews.length} {t('product.reviewsCount')})</span>
             </div>
-            <span className="text-sm font-bold text-[var(--store-text-muted)]">({reviews.length} {t('product.reviewsCount')})</span>
-          </div>
+          )}
 
           {/* 2. Price Line with Share & Favorite Actions */}
           <div className="flex items-center justify-between gap-4">
@@ -562,8 +745,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 )}
               </div>
               {selectedVariant && (
-                <span className="text-[11px] sm:text-xs font-bold text-indigo-500 dark:text-indigo-400 mt-0.5">
-                  {t('product.selectedPackage')} {selectedVariant.name}
+                <span className="text-[11px] sm:text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                  {t('product.selectedPackage')} {formatOptionLabel(selectedVariant.name, product.name)}
                 </span>
               )}
             </div>
@@ -598,6 +781,31 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
           </div>
 
+          {/* Trust Badges Strip + Delivery Chip */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] sm:text-xs font-bold text-[var(--store-text-muted)] bg-[var(--store-bg)] border border-[var(--store-border)] rounded-xl px-3 py-2">
+              <span className="inline-flex items-center gap-1 text-[var(--store-text)]">
+                <span>⚡</span>
+                <span>{lang === 'ar' ? 'تسليم فوري' : lang === 'fr' ? 'Livraison instantanée' : 'Instant Delivery'}</span>
+              </span>
+              <span className="text-[var(--store-border)]">|</span>
+              <span className="inline-flex items-center gap-1 text-[var(--store-text)]">
+                <span>🛡️</span>
+                <span>{lang === 'ar' ? 'ضمان طوال المدة' : lang === 'fr' ? 'Garantie complète' : 'Full Warranty'}</span>
+              </span>
+              <span className="text-[var(--store-border)]">|</span>
+              <span className="inline-flex items-center gap-1 text-[var(--store-text)]">
+                <span>🔒</span>
+                <span>{lang === 'ar' ? 'دفع آمن CIB / الذهبية' : lang === 'fr' ? 'Paiement CIB / Edahabia' : 'Secure CIB / Edahabia'}</span>
+              </span>
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold px-3 py-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span>{deliveryTimeText}</span>
+            </div>
+          </div>
+
           {/* Out of stock or low stock alert banner */}
           {isOutOfStock ? (
             <div className="p-3.5 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-sm font-black flex items-center gap-2.5">
@@ -628,7 +836,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 </h3>
                 {selectedVariant && (
                   <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                    {selectedVariant.name}
+                    {formatOptionLabel(selectedVariant.name, product.name)}
                   </span>
                 )}
               </div>
@@ -663,10 +871,10 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                         )}
                       </div>
 
-                      {/* Right: Icon + Variant Name */}
+                      {/* Right: Icon + Cleaned Option Label */}
                       <div className="flex items-center gap-2">
                         <span className={`text-xs sm:text-sm ${isSelected ? 'font-black text-indigo-950 dark:text-white' : 'font-bold text-[var(--store-text)]'}`}>
-                          {v.name}
+                          {formatOptionLabel(v.name, product.name)}
                         </span>
                         {v.image ? (
                           <img
@@ -722,30 +930,63 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             </div>
           )}
 
-          {/* ── 5. Description ── */}
+          {/* ── 5. Description: 2-line Summary + Details Accordion ── */}
           {product.description && (
-            <div className="pt-2 border-t border-[var(--store-border)]">
-              <p className="text-[var(--store-text)] text-xs sm:text-sm leading-relaxed whitespace-pre-line font-medium text-neutral-400">
-                {product.description}
-              </p>
-            </div>
-          )}
+            <div className="pt-3 border-t border-[var(--store-border)] space-y-3">
+              {parsedDescription.summary && (
+                <p className="text-[var(--store-text-muted)] text-xs sm:text-sm leading-relaxed line-clamp-2 font-medium">
+                  {parsedDescription.summary}
+                </p>
+              )}
 
-          {/* ── 6. Features ── */}
-          {product.features && product.features.length > 0 && (
-            <div className="pt-3 border-t border-[var(--store-border)] space-y-2">
-              <h3 className="font-bold text-xs text-[var(--store-text-muted)] flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-                <span>{t('product.features')}</span>
-              </h3>
-              <div className="space-y-1.5">
-                {product.features.map((feat, idx) => (
-                  <div key={idx} className="flex items-start gap-2 text-xs text-[var(--store-text)]">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{feat}</span>
+              {/* Mobile: "ما ستحصل عليه" card directly below summary */}
+              {parsedDescription.highlights.length > 0 && (
+                <div className="lg:hidden bg-[var(--store-bg)] border border-[var(--store-border)] rounded-2xl p-3.5 space-y-2.5">
+                  <h3 className="text-xs font-black text-[var(--store-text)] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <span>{lang === 'ar' ? 'ما ستحصل عليه' : lang === 'fr' ? 'Ce que vous obtenez' : 'What you get'}</span>
+                  </h3>
+                  <div className="space-y-1.5">
+                    {parsedDescription.highlights.map((feat, idx) => (
+                      <div key={idx} className="flex items-start gap-2 text-xs text-[var(--store-text)] leading-relaxed">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{feat}</span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </div>
+              )}
+
+              {/* Expandable Full Details Accordion */}
+              {parsedDescription.sections.length > 0 && (
+                <div className="border border-[var(--store-border)] rounded-2xl overflow-hidden bg-[var(--store-bg)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllDetails((prev) => !prev)}
+                    className="w-full flex items-center justify-between px-4 py-3 text-xs sm:text-sm font-black text-[var(--store-text)] hover:bg-[var(--store-card)] transition-colors cursor-pointer"
+                  >
+                    <span>{lang === 'ar' ? 'عرض كل التفاصيل' : lang === 'fr' ? 'Voir tous les détails' : 'Show all details'}</span>
+                    <ChevronDown className={`w-4 h-4 text-emerald-500 transition-transform duration-200 ${showAllDetails ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {showAllDetails && (
+                    <div className="px-4 pb-4 pt-1 space-y-3 border-t border-[var(--store-border)]">
+                      {parsedDescription.sections.map((section, sIdx) => (
+                        <div key={sIdx} className="space-y-1.5 pt-2">
+                          <h4 className="text-xs font-black text-[var(--store-text)]">{section.title}</h4>
+                          <div className="space-y-1">
+                            {section.items.map((item, iIdx) => (
+                              <p key={iIdx} className="text-xs text-[var(--store-text-muted)] leading-relaxed">
+                                {item}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -821,38 +1062,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
             <div className="flex items-center gap-3">
               <Link
-                href={isOutOfStock ? '#' : `/checkout/${product.id}${selectedVariant ? `?variant=${selectedVariant.id}` : ''}${discountCode ? `${selectedVariant ? '&' : '?'}coupon=${discountCode.code}` : ''}`}
-                onClick={(e) => {
-                  if (activeRequiredFields.length > 0) {
-                    const errors: Record<string, string> = {};
-                    activeRequiredFields.forEach(f => {
-                      if (f.required && !customFieldsData[f.id]?.trim()) {
-                        errors[f.id] = t('product.fieldRequired');
-                      }
-                    });
-                    if (Object.keys(errors).length > 0) {
-                      e.preventDefault();
-                      setFieldErrors(errors);
-                      return;
-                    }
-                  }
-                  if (typeof window !== 'undefined') {
-                    sessionStorage.setItem('lokstor_game_info', JSON.stringify(customFieldsData));
-                    if (discountCode) {
-                      sessionStorage.setItem('lokstor_discount', JSON.stringify({
-                        code: discountCode.code,
-                        id: discountCode.id,
-                        type: discountCode.type,
-                        value: discountCode.value,
-                        discountedPrice,
-                        originalPrice: displayPrice,
-                        savings: savingsAmount,
-                      }));
-                    } else {
-                      sessionStorage.removeItem('lokstor_discount');
-                    }
-                  }
-                }}
+                ref={mainCtaRef}
+                href={checkoutHref}
+                onClick={handleCheckoutClick}
                 className={`flex-1 py-3 px-3 sm:py-4 sm:px-6 rounded-2xl font-black text-xs sm:text-base text-white flex items-center justify-center gap-1.5 sm:gap-2 shadow-lg transition-all text-center leading-tight ${
                   isOutOfStock
                     ? 'bg-red-600 hover:bg-red-700 cursor-not-allowed opacity-95 shadow-red-500/20 pointer-events-none'
@@ -864,11 +1076,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 <span>
                   {isOutOfStock
                     ? t('product.outOfStock')
-                    : discountCode
-                    ? `${t('product.buyAndPay')} (${discountedPrice.toLocaleString('en-US')} ${t('common.currency')})`
-                    : selectedVariant
-                    ? `${t('product.buyAndPay')} (${selectedVariant.price.toLocaleString('en-US')} ${t('common.currency')})`
-                    : `${t('product.buyAndPay')} (${product.price.toLocaleString('en-US')} ${t('common.currency')})`}
+                    : `${t('product.buyAndPay')} (${finalDisplayPrice.toLocaleString('en-US')} ${t('common.currency')})`}
                 </span>
               </Link>
 
@@ -903,19 +1111,6 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 <span>{t('product.telegramContact')}</span>
               </a>
             )}
-
-
-            {/* Badges / Guarantees */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--store-text-muted)] pt-1 px-1">
-              <span className="flex items-center gap-1.5 font-semibold">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                {t('product.guaranteeSecure')}
-              </span>
-              <span className="flex items-center gap-1.5 font-semibold">
-                <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                {t('product.guaranteeInstant')}
-              </span>
-            </div>
           </div>
         </div>
 
@@ -1040,103 +1235,170 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       )}
 
       {/* ── REVIEWS SECTION ── */}
-      <div className="mt-12 bg-[var(--store-card)] border border-[var(--store-border)] rounded-3xl p-6 sm:p-8 space-y-8 shadow-sm">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-black text-[var(--store-text)] flex items-center gap-2">
-            <Star className="w-6 h-6 text-amber-400 fill-amber-400" />
-            {t('product.reviewsTitle')} ({reviews.length})
-          </h2>
-        </div>
-
-        {/* Submit Review Form */}
-        {reviewSubmitted ? (
-          <div className="bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 p-4 rounded-xl flex items-center gap-3 font-bold">
-            <Check className="w-5 h-5" />
-            {t('product.reviewSubmitted')}
-          </div>
-        ) : !user ? (
-          <div className="bg-[var(--store-bg)] border border-[var(--store-border)] p-6 rounded-2xl text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto shadow-inner">
-              <LogIn className="w-6 h-6" />
-            </div>
-            <h4 className="font-bold text-sm text-[var(--store-text)]">
-              {lang === 'ar' ? 'تسجيل الدخول مطلوب لإضافة تقييم' : lang === 'fr' ? 'Connexion requise pour laisser un avis' : 'Login required to leave a review'}
-            </h4>
-            <p className="text-xs text-[var(--store-text-muted)] max-w-sm mx-auto">
-              {lang === 'ar' ? 'لضمان مصداقية التقييمات ومنع التقييمات العشوائية، يرجى تسجيل الدخول إلى حسابك أولاً.' : 'To ensure genuine customer reviews, please log in before writing a review.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof window !== 'undefined') {
-                  window.dispatchEvent(new CustomEvent('open-login-modal'));
-                }
-              }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 text-black font-bold text-xs hover:bg-emerald-400 transition-colors shadow-md active:scale-95 cursor-pointer"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>{lang === 'ar' ? 'تسجيل الدخول / إنشاء حساب' : lang === 'fr' ? 'Connexion / S\'inscrire' : 'Log In / Register'}</span>
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={submitReview} className="bg-[var(--store-bg)] border border-[var(--store-border)] p-5 rounded-2xl space-y-4">
-            <h3 className="font-bold text-[var(--store-text)]">{t('product.addReview')}</h3>
-            <div className="flex items-center gap-1">
-              {[1, 2, 3, 4, 5].map((star) => (
+      {reviews.length === 0 ? (
+        user ? (
+          <div className="mt-8">
+            {!showReviewForm && !reviewSubmitted ? (
+              <div className="flex justify-start">
                 <button
                   type="button"
-                  key={star}
-                  onClick={() => setNewReview({ ...newReview, rating: star })}
-                  className="focus:outline-none transition-transform hover:scale-110"
+                  onClick={() => setShowReviewForm(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                 >
-                  <Star className={`w-6 h-6 ${star <= newReview.rating ? 'fill-amber-400 text-amber-400' : 'text-[var(--store-border)]'}`} />
+                  <Star className="w-3.5 h-3.5" />
+                  <span>{t('product.addReview')}</span>
                 </button>
-              ))}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <input 
-                type="text" 
-                placeholder={t('product.yourName')}
-                required
-                value={newReview.name}
-                onChange={e => setNewReview({...newReview, name: e.target.value})}
-                className="w-full bg-[var(--store-card)] border border-[var(--store-border)] text-sm text-[var(--store-text)] rounded-xl px-4 py-2.5 focus:outline-none focus:border-[var(--store-primary)]"
-              />
-              <input 
-                type="text" 
-                placeholder={t('product.reviewPlaceholder')}
-                required
-                value={newReview.comment}
-                onChange={e => setNewReview({...newReview, comment: e.target.value})}
-                className="w-full bg-[var(--store-card)] border border-[var(--store-border)] text-sm text-[var(--store-text)] rounded-xl px-4 py-2.5 focus:outline-none focus:border-[var(--store-primary)]"
-              />
-            </div>
-            <button 
-              type="submit" 
-              disabled={isSubmittingReview}
-              className="px-6 py-2.5 bg-[var(--store-primary)] text-[var(--store-bg)] font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 text-sm"
-            >
-              {isSubmittingReview ? t('product.submittingReview') : t('product.submitReview')}
-            </button>
-          </form>
-        )}
+              </div>
+            ) : (
+              <div className="bg-[var(--store-card)] border border-[var(--store-border)] rounded-3xl p-5 sm:p-6 shadow-sm">
+                {reviewSubmitted ? (
+                  <div className="bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 p-4 rounded-xl flex items-center gap-3 font-bold text-sm">
+                    <Check className="w-5 h-5" />
+                    {t('product.reviewSubmitted')}
+                  </div>
+                ) : (
+                  <form onSubmit={submitReview} className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-bold text-sm text-[var(--store-text)]">{t('product.addReview')}</h3>
+                      <button
+                        type="button"
+                        onClick={() => setShowReviewForm(false)}
+                        className="text-xs text-[var(--store-text-muted)] hover:text-[var(--store-text)] cursor-pointer"
+                      >
+                        {t('nav.close')}
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          type="button"
+                          key={star}
+                          onClick={() => setNewReview({ ...newReview, rating: star })}
+                          className="focus:outline-none transition-transform hover:scale-110"
+                        >
+                          <Star className={`w-6 h-6 ${star <= newReview.rating ? 'fill-amber-400 text-amber-400' : 'text-[var(--store-border)]'}`} />
+                        </button>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <input
+                        type="text"
+                        placeholder={t('product.yourName')}
+                        required
+                        value={newReview.name}
+                        onChange={e => setNewReview({ ...newReview, name: e.target.value })}
+                        className="w-full bg-[var(--store-bg)] border border-[var(--store-border)] text-sm text-[var(--store-text)] rounded-xl px-4 py-2.5 focus:outline-none focus:border-[var(--store-primary)]"
+                      />
+                      <input
+                        type="text"
+                        placeholder={t('product.reviewPlaceholder')}
+                        required
+                        value={newReview.comment}
+                        onChange={e => setNewReview({ ...newReview, comment: e.target.value })}
+                        className="w-full bg-[var(--store-bg)] border border-[var(--store-border)] text-sm text-[var(--store-text)] rounded-xl px-4 py-2.5 focus:outline-none focus:border-[var(--store-primary)]"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isSubmittingReview}
+                      className="px-6 py-2.5 bg-[var(--store-primary)] text-[var(--store-bg)] font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 text-sm cursor-pointer"
+                    >
+                      {isSubmittingReview ? t('product.submittingReview') : t('product.submitReview')}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+          </div>
+        ) : null
+      ) : (
+        <div className="mt-10 bg-[var(--store-card)] border border-[var(--store-border)] rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="text-lg sm:text-xl font-black text-[var(--store-text)] flex items-center gap-2">
+              <Star className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 fill-amber-400" />
+              {t('product.reviewsTitle')} ({reviews.length})
+            </h2>
+            {user && !showReviewForm && !reviewSubmitted && (
+              <button
+                type="button"
+                onClick={() => setShowReviewForm(true)}
+                className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+              >
+                + {t('product.addReview')}
+              </button>
+            )}
+          </div>
 
-        {/* Reviews List */}
-        {reviews.length > 0 ? (
+          {reviewSubmitted && (
+            <div className="bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 p-4 rounded-xl flex items-center gap-3 font-bold text-sm">
+              <Check className="w-5 h-5" />
+              {t('product.reviewSubmitted')}
+            </div>
+          )}
+
+          {user && showReviewForm && !reviewSubmitted && (
+            <form onSubmit={submitReview} className="bg-[var(--store-bg)] border border-[var(--store-border)] p-5 rounded-2xl space-y-4">
+              <h3 className="font-bold text-[var(--store-text)]">{t('product.addReview')}</h3>
+              <div className="flex items-center gap-1">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    type="button"
+                    key={star}
+                    onClick={() => setNewReview({ ...newReview, rating: star })}
+                    className="focus:outline-none transition-transform hover:scale-110"
+                  >
+                    <Star className={`w-6 h-6 ${star <= newReview.rating ? 'fill-amber-400 text-amber-400' : 'text-[var(--store-border)]'}`} />
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <input
+                  type="text"
+                  placeholder={t('product.yourName')}
+                  required
+                  value={newReview.name}
+                  onChange={e => setNewReview({ ...newReview, name: e.target.value })}
+                  className="w-full bg-[var(--store-card)] border border-[var(--store-border)] text-sm text-[var(--store-text)] rounded-xl px-4 py-2.5 focus:outline-none focus:border-[var(--store-primary)]"
+                />
+                <input
+                  type="text"
+                  placeholder={t('product.reviewPlaceholder')}
+                  required
+                  value={newReview.comment}
+                  onChange={e => setNewReview({ ...newReview, comment: e.target.value })}
+                  className="w-full bg-[var(--store-card)] border border-[var(--store-border)] text-sm text-[var(--store-text)] rounded-xl px-4 py-2.5 focus:outline-none focus:border-[var(--store-primary)]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isSubmittingReview}
+                className="px-6 py-2.5 bg-[var(--store-primary)] text-[var(--store-bg)] font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 text-sm cursor-pointer"
+              >
+                {isSubmittingReview ? t('product.submittingReview') : t('product.submitReview')}
+              </button>
+            </form>
+          )}
+
+          {/* Reviews List */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             {reviews.map((r, i) => {
               const customerFallback = lang === 'ar' ? 'مستخدم' : lang === 'fr' ? 'Client' : 'Customer';
               const reviewerName = r.userName || r.customerName || customerFallback;
+              const isVerifiedOrder = Boolean(r.orderId || r.verifiedPurchase || r.isVerified);
               return (
-                <div key={i} className="bg-[var(--store-bg)] border border-[var(--store-border)] p-5 rounded-2xl space-y-3">
-                  <div className="flex items-start justify-between">
+                <div key={r.id || i} className="bg-[var(--store-bg)] border border-[var(--store-border)] p-5 rounded-2xl space-y-3">
+                  <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-slate-800 border-2 border-emerald-500 overflow-hidden">
+                      <div className="w-10 h-10 rounded-full bg-slate-800 border-2 border-emerald-500 overflow-hidden shrink-0">
                         <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(reviewerName)}&background=10b981&color=fff&size=128`} alt="avatar" className="w-full h-full object-cover" />
                       </div>
                       <div>
                         <h4 className="font-bold text-sm text-[var(--store-text)]">{reviewerName}</h4>
-                        <span className="text-[10px] text-[var(--store-text-muted)]">{t('store.verifiedPurchase')}</span>
+                        {isVerifiedOrder && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-500">
+                            ✓ {lang === 'ar' ? 'مشتري موثّق' : lang === 'fr' ? 'Acheteur vérifié' : 'Verified Buyer'}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1146,18 +1408,139 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                     ))}
                   </div>
                   <p className="text-sm text-[var(--store-text-muted)] font-medium leading-relaxed">
-                    "{r.comment}"
+                    &quot;{r.comment}&quot;
                   </p>
                 </div>
               );
             })}
           </div>
-        ) : (
-          <div className="text-center py-10">
-            <p className="text-[var(--store-text-muted)] font-bold text-sm">{t('product.noReviewsYet')}</p>
-          </div>
-        )}
+        </div>
+      )}
+
+      {/* ── FAQ ACCORDION SECTION ── */}
+      <div className="mt-10 bg-[var(--store-card)] border border-[var(--store-border)] rounded-3xl p-6 sm:p-8 space-y-4 shadow-sm">
+        <h2 className="text-lg sm:text-xl font-black text-[var(--store-text)] flex items-center gap-2">
+          <HelpCircle className="w-5 h-5 text-emerald-500 shrink-0" />
+          <span>{lang === 'ar' ? 'الأسئلة الشائعة حول الخدمة' : lang === 'fr' ? 'Questions fréquentes' : 'Frequently Asked Questions'}</span>
+        </h2>
+        <div className="space-y-2.5">
+          {faqItems.map((item, idx) => {
+            const isOpen = openFaqIndex === idx;
+            return (
+              <div key={idx} className="border border-[var(--store-border)] rounded-2xl overflow-hidden bg-[var(--store-bg)]">
+                <button
+                  type="button"
+                  onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-start text-xs sm:text-sm font-bold text-[var(--store-text)] hover:bg-[var(--store-card)] transition-colors cursor-pointer"
+                >
+                  <span>{item.q}</span>
+                  <ChevronDown className={`w-4 h-4 text-emerald-500 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {isOpen && (
+                  <div className="px-4 pb-4 pt-1 text-xs sm:text-sm text-[var(--store-text-muted)] leading-relaxed border-t border-[var(--store-border)]">
+                    {item.a}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
+
+      {/* ── RELATED PRODUCTS SECTION ── */}
+      {relatedProducts.length > 0 && (
+        <div className="mt-10 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg sm:text-xl font-black text-[var(--store-text)]">
+              {lang === 'ar' ? 'منتجات ذات صلة' : lang === 'fr' ? 'Produits similaires' : 'Related Products'}
+            </h2>
+            {product.category && (
+              <Link
+                href={`/?tab=${product.category}`}
+                className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+              >
+                {lang === 'ar' ? 'عرض الكل' : lang === 'fr' ? 'Voir tout' : 'View all'}
+              </Link>
+            )}
+          </div>
+
+          <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5 overflow-x-auto sm:overflow-visible pb-2 sm:pb-0 snap-x snap-mandatory no-scrollbar">
+            {relatedProducts.map((rp) => {
+              const rpImg = (rp.imageUrl || rp.image || (rp.images && rp.images[0]) || '').replace(/^"+|"+$/g, '');
+              const rpPrice = rp.variants && rp.variants.length > 0
+                ? Math.min(...rp.variants.map((v) => v.price))
+                : rp.price;
+              const rpDiscount = rp.originalPrice && rp.originalPrice > rpPrice
+                ? Math.round(((rp.originalPrice - rpPrice) / rp.originalPrice) * 100)
+                : 0;
+              return (
+                <Link
+                  key={rp.id}
+                  href={`/product/${rp.id}`}
+                  className="min-w-[68%] sm:min-w-0 snap-start bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl p-3 flex flex-col justify-between gap-2.5 hover:border-emerald-500/50 transition-all shadow-2xs group"
+                >
+                  <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-[var(--store-bg)] flex items-center justify-center">
+                    {rpImg && (
+                      <img
+                        src={rpImg}
+                        alt={rp.name}
+                        className="w-full h-full object-contain p-1.5 group-hover:scale-105 transition-transform duration-300"
+                      />
+                    )}
+                    {rpDiscount > 0 && (
+                      <span className="absolute top-2 right-2 bg-red-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full">
+                        -{rpDiscount}%
+                      </span>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="text-xs sm:text-sm font-bold text-[var(--store-text)] line-clamp-2 leading-snug">
+                      {rp.name}
+                    </h3>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm font-black text-emerald-500 font-mono">
+                        {Number(rpPrice || 0).toLocaleString('en-US')} {t('common.currency')}
+                      </span>
+                      {rp.originalPrice && rp.originalPrice > rpPrice && (
+                        <span className="text-[11px] text-[var(--store-text-muted)] line-through font-mono">
+                          {rp.originalPrice.toLocaleString('en-US')}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── MOBILE STICKY BUY BAR (above bottom nav, hidden while main CTA is visible) ── */}
+      {!isMainCtaVisible && !isImagePreviewOpen && (
+        <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] inset-x-3 z-40 md:hidden bg-[var(--store-card)]/95 backdrop-blur-xl border border-[var(--store-border)] rounded-2xl p-2.5 shadow-2xl flex items-center justify-between gap-3">
+          <div className="flex flex-col min-w-0">
+            <span className="text-[10px] text-[var(--store-text-muted)] font-bold truncate">
+              {selectedVariant ? formatOptionLabel(selectedVariant.name, product.name) : product.name}
+            </span>
+            <span className="text-base font-black text-emerald-500 font-mono leading-tight">
+              {finalDisplayPrice.toLocaleString('en-US')} {t('common.currency')}
+            </span>
+          </div>
+          <Link
+            href={checkoutHref}
+            onClick={handleCheckoutClick}
+            className={`px-4 py-2.5 rounded-xl font-black text-xs text-white flex items-center gap-1.5 shrink-0 shadow-md ${
+              isOutOfStock
+                ? 'bg-red-600 pointer-events-none opacity-90'
+                : 'chargily-btn'
+            }`}
+            aria-disabled={isOutOfStock}
+          >
+            {isOutOfStock ? <Ban className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+            <span>{isOutOfStock ? t('product.outOfStock') : t('product.buyAndPay')}</span>
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
