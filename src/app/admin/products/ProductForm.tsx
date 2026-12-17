@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
 import { doc, getDoc, setDoc, addDoc, collection } from 'firebase/firestore';
 import { Product, ProductVariant, GameFieldRequirement } from '@/types';
-import { Save, ArrowRight, Upload, Loader2, X, Plus, Trash2, Sparkles, Gamepad2, Layers, ImageIcon, KeyRound, DollarSign, RefreshCw, Coins } from 'lucide-react';
+import { Save, ArrowRight, Upload, Loader2, X, Plus, Trash2, Sparkles, Gamepad2, Layers, ImageIcon, KeyRound, DollarSign, RefreshCw, Coins, ChevronUp, ChevronDown } from 'lucide-react';
 import { logAdminActivity } from '@/lib/admin-logger';
 import { useStoreSettings } from '@/lib/store-settings';
 
@@ -528,6 +528,17 @@ export default function ProductForm({ productId }: ProductFormProps) {
 
   const removeVariant = (index: number) => {
     setVariants(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const moveVariant = (index: number, direction: 'up' | 'down') => {
+    setVariants(prev => {
+      const targetIndex = direction === 'up' ? index - 1 : index + 1;
+      if (targetIndex < 0 || targetIndex >= prev.length) return prev;
+      const copy = [...prev];
+      const [item] = copy.splice(index, 1);
+      copy.splice(targetIndex, 0, item);
+      return copy;
+    });
   };
 
   // Upload and compress variant icon from local PC
@@ -1272,10 +1283,30 @@ export default function ProductForm({ productId }: ProductFormProps) {
                     {variants.map((v, idx) => (
                       <div key={v.id || idx} className="p-3 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg)] space-y-2">
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                        {/* Number Index */}
-                        <span className="w-6 h-6 rounded-md bg-[var(--admin-card)] border border-[var(--admin-border)] text-xs font-bold text-[var(--admin-text-muted)] flex items-center justify-center shrink-0 self-center sm:self-auto">
-                          {idx + 1}
-                        </span>
+                        {/* Number Index + Reorder Up/Down */}
+                        <div className="flex sm:flex-col items-center justify-center gap-1 shrink-0 self-center sm:self-auto">
+                          <button
+                            type="button"
+                            onClick={() => moveVariant(idx, 'up')}
+                            disabled={idx === 0}
+                            className="w-6 h-5 rounded bg-[var(--admin-card)] border border-[var(--admin-border)] text-[var(--admin-text-muted)] hover:text-[var(--admin-primary)] hover:border-[var(--admin-primary)] flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                            title="تحريك للأعلى"
+                          >
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="w-6 h-6 rounded-md bg-[var(--admin-card)] border border-[var(--admin-border)] text-xs font-bold text-[var(--admin-text-muted)] flex items-center justify-center">
+                            {idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => moveVariant(idx, 'down')}
+                            disabled={idx === variants.length - 1}
+                            className="w-6 h-5 rounded bg-[var(--admin-card)] border border-[var(--admin-border)] text-[var(--admin-text-muted)] hover:text-[var(--admin-primary)] hover:border-[var(--admin-primary)] flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                            title="تحريك للأسفل"
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
 
                         {/* Click to Upload Icon from Computer */}
                         <div className="relative shrink-0 self-center sm:self-auto">
