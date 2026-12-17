@@ -45,6 +45,8 @@ export default function ProductForm({ productId }: ProductFormProps) {
     fileUrl: '',
     fileType: '',
     telegramLink: '',
+    hasWarranty: false,
+    warrantyText: '',
     features: [],
   });
 
@@ -749,6 +751,8 @@ export default function ProductForm({ productId }: ProductFormProps) {
       })) : [],
       requiresCustomerInfo: Boolean(requiresCustomerInfo),
       requiredFields: requiresCustomerInfo ? requiredFields.filter(f => f.label.trim()) : [],
+      hasWarranty: Boolean(form.hasWarranty),
+      warrantyText: (form.warrantyText || '').trim(),
       currency: 'dzd',
       image: cleanImg,
       imageUrl: cleanImg,
@@ -2084,6 +2088,35 @@ export default function ProductForm({ productId }: ProductFormProps) {
             <h2 className="text-sm font-semibold text-[var(--admin-text)] border-b border-[var(--admin-border)] pb-2">رابط الملف (fileUrl)</h2>
             <p className="text-xs text-[var(--admin-text-muted)]">رابط التحميل المباشر للمنتج الرقمي</p>
             <input className={inputCls} value={form.fileUrl || ''} onChange={e => set('fileUrl', e.target.value)} placeholder="https://..." />
+          </div>
+
+          <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-md p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-[var(--admin-border)] pb-2">
+              <div className="flex items-center gap-2">
+                <span className="text-emerald-500">🛡️</span>
+                <h2 className="text-sm font-semibold text-[var(--admin-text)]">شارة الضمان للمنتج (Warranty)</h2>
+              </div>
+              <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-bold">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.hasWarranty)}
+                  onChange={e => set('hasWarranty', e.target.checked)}
+                  className="w-4 h-4 accent-emerald-500 rounded cursor-pointer"
+                />
+                <span className={form.hasWarranty ? 'text-emerald-500' : 'text-[var(--admin-text-muted)]'}>
+                  {form.hasWarranty ? 'مفعّل' : 'غير مضمون'}
+                </span>
+              </label>
+            </div>
+            <p className="text-xs text-[var(--admin-text-muted)]">فعّل هذا الخيار فقط للمنتجات التي تشمل ضماناً؛ لن تظهر شارة الضمان على المنتجات غير المفعّل فيها.</p>
+            {form.hasWarranty && (
+              <input
+                className={inputCls}
+                value={form.warrantyText || ''}
+                onChange={e => set('warrantyText', e.target.value)}
+                placeholder="مثال: ضمان رسمي كامل طوال مدة الاشتراك (اختياري)"
+              />
+            )}
           </div>
 
           <div className="bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-md p-5 space-y-3">

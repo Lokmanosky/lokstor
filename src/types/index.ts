@@ -46,6 +46,9 @@ export interface Product {
   requiresCustomerInfo?: boolean;
   requiredFields?: GameFieldRequirement[];
   features?: string[];
+  hasWarranty?: boolean;
+  warrantyText?: string;
+  deliveryTime?: string;
   fileType?: string; // PDF, ZIP, Template, etc.
   telegramLink?: string;
   sortOrder?: number;
