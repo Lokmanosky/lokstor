@@ -748,6 +748,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
         originalPriceUsd: enableUsdPricing
           ? (v.originalPriceUsd !== undefined ? Number(v.originalPriceUsd) : (v.originalPrice ? Math.round((Number(v.originalPrice) / activeRate) * 100) / 100 : undefined))
           : undefined,
+        ...(v.description?.trim() ? { description: v.description.trim() } : { description: '' }),
       })) : [],
       requiresCustomerInfo: Boolean(requiresCustomerInfo),
       requiredFields: requiresCustomerInfo ? requiredFields.filter(f => f.label.trim()) : [],
@@ -1267,7 +1268,8 @@ export default function ProductForm({ productId }: ProductFormProps) {
 
                   <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
                     {variants.map((v, idx) => (
-                      <div key={v.id || idx} className="p-3 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg)] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                      <div key={v.id || idx} className="p-3 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg)] space-y-2">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                         {/* Number Index */}
                         <span className="w-6 h-6 rounded-md bg-[var(--admin-card)] border border-[var(--admin-border)] text-xs font-bold text-[var(--admin-text-muted)] flex items-center justify-center shrink-0 self-center sm:self-auto">
                           {idx + 1}
@@ -1379,6 +1381,15 @@ export default function ProductForm({ productId }: ProductFormProps) {
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
+                        </div>
+                        {/* Optional independent description for this variant */}
+                        <textarea
+                          rows={2}
+                          value={v.description || ''}
+                          onChange={e => updateVariant(idx, 'description' as keyof ProductVariant, e.target.value)}
+                          placeholder="وصف مستقل لهذه الباقة فقط (اختياري — اتركه فارغاً لاستخدام الوصف الموحد للمنتج)"
+                          className={inputCls + ' text-[11px] resize-y w-full'}
+                        />
                       </div>
                     ))}
                   </div>

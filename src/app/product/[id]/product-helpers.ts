@@ -135,6 +135,78 @@ export function formatOptionLabel(variantName: string, productName?: string): st
   return label || variantName;
 }
 
+export interface VariantTypeGroup {
+  accountType: string;
+  items: Array<{
+    variant: import('@/types').ProductVariant;
+    durationLabel: string;
+  }>;
+}
+
+export interface GroupedVariantsResult {
+  useTwoColumnSelector: boolean;
+  groups: VariantTypeGroup[];
+}
+
+const DURATION_REGEX = /(\d+\s*(?:شهر|أشهر|شهور|سنة|سنوات|أسبوع|أسابيع|يوم|أيام|month|months|year|years|week|weeks|day|days)|سنة\s*كاملة|شهر\s*واحد|مدى\s*الحياة)/i;
+
+export function groupVariantsByTypeAndDuration(
+  variants: import('@/types').ProductVariant[],
+  productName?: string
+): GroupedVariantsResult {
+  if (!variants || variants.length < 2) {
+    return { useTwoColumnSelector: false, groups: [] };
+  }
+
+  const parsed = variants.map((v) => {
+    const cleaned = formatOptionLabel(v.name, productName);
+    const parts = cleaned.split(/\s*·\s*/).map((p) => p.trim()).filter(Boolean);
+
+    let durationLabel = '';
+    let accountType = '';
+
+    if (parts.length >= 2) {
+      const durIdx = parts.findIndex((p) => DURATION_REGEX.test(p));
+      if (durIdx !== -1) {
+        durationLabel = parts[durIdx];
+        accountType = parts.filter((_, idx) => idx !== durIdx).join(' · ');
+      } else {
+        durationLabel = parts[0];
+        accountType = parts.slice(1).join(' · ');
+      }
+    } else {
+      const durMatch = cleaned.match(DURATION_REGEX);
+      if (durMatch) {
+        durationLabel = durMatch[0].trim();
+        accountType = cleaned.replace(durMatch[0], '').replace(/^[\s·\-]+|[\s·\-]+$/g, '').trim() || 'الباقة الأساسية';
+      } else {
+        durationLabel = cleaned;
+        accountType = 'الباقة الأساسية';
+      }
+    }
+
+    return { variant: v, accountType, durationLabel };
+  });
+
+  const map = new Map<string, Array<{ variant: import('@/types').ProductVariant; durationLabel: string }>>();
+  parsed.forEach((item) => {
+    const list = map.get(item.accountType) || [];
+    list.push({ variant: item.variant, durationLabel: item.durationLabel });
+    map.set(item.accountType, list);
+  });
+
+  const groups: VariantTypeGroup[] = Array.from(map.entries()).map(([accountType, items]) => ({
+    accountType,
+    items,
+  }));
+
+  const hasMultipleTypes = groups.length > 1;
+  const hasMultipleDurations = groups.some((g) => g.items.length > 1);
+  const useTwoColumnSelector = hasMultipleTypes || hasMultipleDurations;
+
+  return { useTwoColumnSelector, groups };
+}
+
 export const PRODUCT_FAQ_ITEMS = {
   ar: [
     {

@@ -7,6 +7,7 @@ export interface ProductVariant {
   originalPriceUsd?: number;
   image?: string;      // icon or image URL
   badge?: string;      // e.g. "الأكثر طلباً", "توفير"
+  description?: string; // Optional independent description for this specific option
   inStock?: boolean;
 }
 

@@ -93,29 +93,29 @@ body {
 }
 
 :root {
-  --store-bg: #f8fafc;
+  --store-bg: #ecfdf8;
   --store-card: #ffffff;
-  --store-card-shadow: 0 2px 8px -1px rgba(0, 0, 0, 0.08), 0 1px 3px -1px rgba(0, 0, 0, 0.05);
-  --store-card-hover-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  --store-border: #cbd5e1;
+  --store-card-shadow: 0 2px 10px -2px rgba(5, 150, 105, 0.10), 0 1px 3px -1px rgba(0, 0, 0, 0.05);
+  --store-card-hover-shadow: 0 10px 25px -3px rgba(5, 150, 105, 0.16), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --store-border: #b8ebe0;
   --store-text: #0f172a;
   --store-text-muted: #334155;
-  --store-hover: #f1f5f9;
+  --store-hover: #dffaf2;
   --store-primary: #059669;
-  --store-header-bg: rgba(248, 250, 252, 0.95);
+  --store-header-bg: rgba(236, 253, 248, 0.94);
 }
 
 .dark {
-  --store-bg: #16181C;
-  --store-card: #1D1F24;
-  --store-card-shadow: none;
-  --store-card-hover-shadow: 0 0 0 1px #2a2a2a;
-  --store-border: #2C2E33;
-  --store-text: #F3F4F6;
-  --store-text-muted: #9CA3AF;
-  --store-hover: #25272D;
+  --store-bg: #071717;
+  --store-card: #0c2323;
+  --store-card-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.35);
+  --store-card-hover-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35);
+  --store-border: #163b3b;
+  --store-text: #F0FDF9;
+  --store-text-muted: #99C2BC;
+  --store-hover: #112f2f;
   --store-primary: #34d399;
-  --store-header-bg: rgba(22, 24, 28, 0.95);
+  --store-header-bg: rgba(7, 23, 23, 0.94);
 }
 
 .store-card {

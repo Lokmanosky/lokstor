@@ -10,7 +10,7 @@ import { INITIAL_PRODUCTS } from '@/lib/seed-data';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n-context';
-import { parseProductDescription, formatOptionLabel, PRODUCT_FAQ_ITEMS } from './product-helpers';
+import { parseProductDescription, formatOptionLabel, groupVariantsByTypeAndDuration, PRODUCT_FAQ_ITEMS } from './product-helpers';
 import { Star, 
   ArrowRight, 
   CheckCircle2, 
@@ -91,6 +91,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const [zoomLevel, setZoomLevel] = useState(1);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [showAllDetails, setShowAllDetails] = useState(false);
+  const [durationMenuOpen, setDurationMenuOpen] = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
@@ -484,7 +485,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       : (product.stockLinks && Array.isArray(product.stockLinks) ? product.stockLinks.length === 0 : typeof product.stock === 'number' && product.stock <= 0))
   );
 
-  const parsedDescription = parseProductDescription(product.description, product.features);
+  const activeDescription = (selectedVariant?.description || '').trim() || product.description;
+  const parsedDescription = parseProductDescription(activeDescription, product.features);
+  const groupedVariants = useMemo(
+    () => groupVariantsByTypeAndDuration(activeVariants, product.name),
+    [activeVariants, product.name]
+  );
   const deliveryTimeText =
     ((product as Product & { deliveryTime?: string }).deliveryTime || '').trim() ||
     (lang === 'ar' ? 'وقت التسليم: فوري / خلال دقائق' : lang === 'fr' ? 'Livraison : instantanée / en quelques minutes' : 'Delivery: Instant / within minutes');
@@ -757,23 +763,23 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           <div className="bg-[var(--store-bg)] border border-emerald-500/25 rounded-2xl p-4 space-y-2">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-2xl sm:text-4xl font-black text-emerald-500 tracking-tight font-mono">
+                <span className="text-2xl sm:text-4xl font-black text-emerald-500 tracking-tight tabular-nums">
                   {displayPrice.toLocaleString('en-US')}
                 </span>
                 <span className="text-base sm:text-xl font-black text-emerald-500">
                   {t('common.currency')}
                 </span>
                 {(!selectedVariant || !selectedVariant.originalPrice) && product.originalPrice && product.originalPrice > product.price && (
-                  <span className="text-sm sm:text-lg font-bold text-[var(--store-text-muted)] line-through decoration-red-500/60 decoration-2 font-mono">
+                  <span className="text-sm sm:text-lg font-bold text-[var(--store-text-muted)] line-through decoration-red-500/60 decoration-2 tabular-nums">
                     {product.originalPrice.toLocaleString('en-US')} {t('common.currency')}
                   </span>
                 )}
                 {selectedVariant && selectedVariant.originalPrice && selectedVariant.originalPrice > selectedVariant.price && (
-                  <span className="text-sm sm:text-lg font-bold text-[var(--store-text-muted)] line-through decoration-red-500/60 decoration-2 font-mono">
+                  <span className="text-sm sm:text-lg font-bold text-[var(--store-text-muted)] line-through decoration-red-500/60 decoration-2 tabular-nums">
                     {selectedVariant.originalPrice.toLocaleString('en-US')} {t('common.currency')}
                   </span>
                 )}
-                <span className="text-xs font-bold text-slate-400 dark:text-slate-500 font-mono">
+                <span className="text-xs font-bold text-[var(--store-text-muted)] tabular-nums">
                   (~{selectedVariant && (selectedVariant as any).priceUsd ? (selectedVariant as any).priceUsd : (product as any)?.priceUsd && !selectedVariant ? (product as any).priceUsd : Math.round((displayPrice / ((product as any)?.dollarRate || 250)) * 100) / 100}$)
                 </span>
               </div>
@@ -833,75 +839,237 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             </div>
           )}
 
-          {/* ── 3. Box: اختر ما يناسبك (Competitor-inspired Structured Option Cards) ── */}
+          {/* ── 3. Box: اختر ما يناسبك (2-Column Competitor-Style Account Type + Duration Selector) ── */}
           {activeVariants.length > 0 && (
             <div className="bg-[var(--store-bg)] border border-[var(--store-border)] rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs sm:text-sm font-black text-[var(--store-text)] flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-emerald-500" />
-                  <span>{t('product.choosePackage')}</span>
-                </h3>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--store-card)] text-[var(--store-text-muted)] border border-[var(--store-border)]">
-                  {activeVariants.length} {lang === 'ar' ? 'خيارات' : lang === 'fr' ? 'options' : 'options'}
-                </span>
-              </div>
+              {groupedVariants.useTwoColumnSelector ? (
+                (() => {
+                  const selectedGroup =
+                    groupedVariants.groups.find((g) =>
+                      g.items.some((it) => it.variant.id === selectedVariant?.id)
+                    ) || groupedVariants.groups[0];
+                  const selectedDurationItem =
+                    selectedGroup?.items.find((it) => it.variant.id === selectedVariant?.id) ||
+                    selectedGroup?.items[0];
+                  const durSavePct =
+                    selectedDurationItem?.variant.originalPrice &&
+                    selectedDurationItem.variant.originalPrice > selectedDurationItem.variant.price
+                      ? Math.round(
+                          ((selectedDurationItem.variant.originalPrice - selectedDurationItem.variant.price) /
+                            selectedDurationItem.variant.originalPrice) *
+                            100
+                        )
+                      : 0;
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {activeVariants.map((v) => {
-                  const isSelected = selectedVariant?.id === v.id;
-                  const vSavePct = v.originalPrice && v.originalPrice > v.price
-                    ? Math.round(((v.originalPrice - v.price) / v.originalPrice) * 100)
-                    : 0;
                   return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => setSelectedVariant(v)}
-                      className={`flex items-center justify-between gap-2.5 p-3 rounded-xl border transition-all text-right cursor-pointer group ${
-                        isSelected
-                          ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/40 shadow-sm'
-                          : 'border-[var(--store-border)] bg-[var(--store-card)] hover:border-emerald-500/40'
-                      }`}
-                    >
-                      {/* Right: Radio Circle + Option Label */}
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border transition-colors ${
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                        {/* Right Column: Account Type Radio List */}
+                        <div className="space-y-2">
+                          <span className="text-xs font-black text-[var(--store-text)] block">
+                            {lang === 'ar' ? 'نوع الحساب:' : lang === 'fr' ? 'Type de compte :' : 'Account Type:'}
+                          </span>
+                          <div className="space-y-2">
+                            {groupedVariants.groups.map((grp) => {
+                              const isGroupSelected = selectedGroup?.accountType === grp.accountType;
+                              return (
+                                <button
+                                  key={grp.accountType}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedVariant(grp.items[0].variant);
+                                    setDurationMenuOpen(false);
+                                  }}
+                                  className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border transition-all text-right cursor-pointer ${
+                                    isGroupSelected
+                                      ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/40 shadow-xs'
+                                      : 'border-[var(--store-border)] bg-[var(--store-card)] hover:border-emerald-500/40'
+                                  }`}
+                                >
+                                  <span
+                                    className={`text-xs sm:text-sm truncate ${
+                                      isGroupSelected ? 'font-black text-[var(--store-text)]' : 'font-bold text-[var(--store-text)]'
+                                    }`}
+                                  >
+                                    {grp.accountType}
+                                  </span>
+                                  <span
+                                    className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border transition-colors ${
+                                      isGroupSelected
+                                        ? 'bg-emerald-500 border-emerald-500 text-slate-950'
+                                        : 'border-[var(--store-border)] bg-[var(--store-bg)]'
+                                    }`}
+                                  >
+                                    {isGroupSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Left Column: Subscription Duration Dropdown */}
+                        <div className="space-y-2 relative">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-black text-[var(--store-text)]">
+                              {lang === 'ar' ? 'مدة الاشتراك:' : lang === 'fr' ? 'Durée :' : 'Duration:'}
+                            </span>
+                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--store-card)] text-[var(--store-text-muted)] border border-[var(--store-border)]">
+                              {selectedGroup?.items.length || 0} {lang === 'ar' ? 'خيارات' : 'options'}
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setDurationMenuOpen((prev) => !prev)}
+                            className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-emerald-500 bg-[var(--store-card)] text-xs sm:text-sm font-black text-[var(--store-text)] shadow-xs cursor-pointer"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-5 h-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0">
+                                <Check className="w-3 h-3 stroke-[3]" />
+                              </span>
+                              <span className="truncate">{selectedDurationItem?.durationLabel}</span>
+                              {durSavePct > 0 && (
+                                <span className="text-[10px] font-black px-2 py-0.5 rounded bg-amber-400 text-slate-950 shrink-0">
+                                  {t('store.save')} {durSavePct}%
+                                </span>
+                              )}
+                            </div>
+                            <ChevronDown className={`w-4 h-4 text-emerald-500 shrink-0 transition-transform ${durationMenuOpen ? 'rotate-180' : ''}`} />
+                          </button>
+
+                          {durationMenuOpen && selectedGroup && (
+                            <div className="rounded-xl border border-[var(--store-border)] bg-[var(--store-card)] p-2 space-y-1.5 shadow-lg">
+                              <span className="text-[10px] font-bold text-[var(--store-text-muted)] px-1.5 block">
+                                {lang === 'ar' ? 'جميع المدد المتوفرة:' : lang === 'fr' ? 'Durées disponibles :' : 'Available durations:'}
+                              </span>
+                              {selectedGroup.items.map((item) => {
+                                const isDurSelected = selectedVariant?.id === item.variant.id;
+                                const itemSave =
+                                  item.variant.originalPrice && item.variant.originalPrice > item.variant.price
+                                    ? Math.round(
+                                        ((item.variant.originalPrice - item.variant.price) /
+                                          item.variant.originalPrice) *
+                                          100
+                                      )
+                                    : 0;
+                                return (
+                                  <button
+                                    key={item.variant.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedVariant(item.variant);
+                                      setDurationMenuOpen(false);
+                                    }}
+                                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs transition-all cursor-pointer ${
+                                      isDurSelected
+                                        ? 'border-emerald-500 bg-emerald-500/10 font-black text-[var(--store-text)]'
+                                        : 'border-[var(--store-border)] bg-[var(--store-bg)] hover:border-emerald-500/40 font-bold text-[var(--store-text)]'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <span
+                                        className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 border ${
+                                          isDurSelected
+                                            ? 'bg-emerald-500 border-emerald-500 text-slate-950'
+                                            : 'border-[var(--store-border)]'
+                                        }`}
+                                      >
+                                        {isDurSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                                      </span>
+                                      <span className="truncate">{item.durationLabel}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      <span className="font-black text-emerald-500 tabular-nums">
+                                        {item.variant.price.toLocaleString('en-US')} {t('common.currency')}
+                                      </span>
+                                      {itemSave > 0 && (
+                                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">
+                                          {t('store.save')} {itemSave}%
+                                        </span>
+                                      )}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Dynamic Selected Option Helper Banner */}
+                      {selectedVariant && (
+                        <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/[0.08] border border-emerald-500/20 rounded-xl px-3 py-2.5 font-semibold">
+                          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {selectedVariant.description?.trim()
+                              ? selectedVariant.description.trim().split('\n')[0]
+                              : `${t('product.selectedPackage')} ${formatOptionLabel(selectedVariant.name, product.name)}`}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs sm:text-sm font-black text-[var(--store-text)] flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-emerald-500" />
+                      <span>{t('product.choosePackage')}</span>
+                    </h3>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--store-card)] text-[var(--store-text-muted)] border border-[var(--store-border)]">
+                      {activeVariants.length} {lang === 'ar' ? 'خيارات' : lang === 'fr' ? 'options' : 'options'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {activeVariants.map((v) => {
+                      const isSelected = selectedVariant?.id === v.id;
+                      const vSavePct = v.originalPrice && v.originalPrice > v.price
+                        ? Math.round(((v.originalPrice - v.price) / v.originalPrice) * 100)
+                        : 0;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => setSelectedVariant(v)}
+                          className={`flex items-center justify-between gap-2.5 p-3 rounded-xl border transition-all text-right cursor-pointer group ${
                             isSelected
-                              ? 'bg-emerald-500 border-emerald-500 text-slate-950'
-                              : 'border-[var(--store-border)] bg-[var(--store-bg)]'
+                              ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/40 shadow-sm'
+                              : 'border-[var(--store-border)] bg-[var(--store-card)] hover:border-emerald-500/40'
                           }`}
                         >
-                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                        </span>
-                        <span className={`text-xs sm:text-sm truncate ${isSelected ? 'font-black text-[var(--store-text)]' : 'font-bold text-[var(--store-text)]'}`}>
-                          {formatOptionLabel(v.name, product.name)}
-                        </span>
-                      </div>
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border transition-colors ${
+                                isSelected
+                                  ? 'bg-emerald-500 border-emerald-500 text-slate-950'
+                                  : 'border-[var(--store-border)] bg-[var(--store-bg)]'
+                              }`}
+                            >
+                              {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                            </span>
+                            <span className={`text-xs sm:text-sm truncate ${isSelected ? 'font-black text-[var(--store-text)]' : 'font-bold text-[var(--store-text)]'}`}>
+                              {formatOptionLabel(v.name, product.name)}
+                            </span>
+                          </div>
 
-                      {/* Left: Price + Save pill */}
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {vSavePct > 0 && (
-                          <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">
-                            -{vSavePct}%
-                          </span>
-                        )}
-                        <span className={`text-xs sm:text-sm font-black font-mono ${isSelected ? 'text-emerald-500' : 'text-[var(--store-text)]'}`}>
-                          {v.price.toLocaleString('en-US')} <span className="text-[10px] font-bold">{t('common.currency')}</span>
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {selectedVariant && (
-                <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/[0.08] border border-emerald-500/20 rounded-xl px-3 py-2 font-semibold">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {t('product.selectedPackage')} <strong>{formatOptionLabel(selectedVariant.name, product.name)}</strong>
-                  </span>
-                </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {vSavePct > 0 && (
+                              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">
+                                -{vSavePct}%
+                              </span>
+                            )}
+                            <span className={`text-xs sm:text-sm font-black tabular-nums ${isSelected ? 'text-emerald-500' : 'text-[var(--store-text)]'}`}>
+                              {v.price.toLocaleString('en-US')} <span className="text-[10px] font-bold">{t('common.currency')}</span>
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -945,8 +1113,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             </div>
           )}
 
-          {/* ── 5. Description: 2-line Summary + Details Accordion ── */}
-          {product.description && (
+          {/* ── 5. Description: 2-line Summary + Details Accordion (supports independent variant description or unified product description) ── */}
+          {activeDescription && (
             <div className="pt-3 border-t border-[var(--store-border)] space-y-3">
               {parsedDescription.summary && (
                 <p className="text-[var(--store-text-muted)] text-xs sm:text-sm leading-relaxed line-clamp-2 font-medium">
@@ -1526,11 +1694,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                       {rp.name}
                     </h3>
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-black text-emerald-500 font-mono">
+                      <span className="text-sm font-black text-emerald-500 tabular-nums">
                         {Number(rpPrice || 0).toLocaleString('en-US')} {t('common.currency')}
                       </span>
                       {rp.originalPrice && rp.originalPrice > rpPrice && (
-                        <span className="text-[11px] text-[var(--store-text-muted)] line-through font-mono">
+                        <span className="text-[11px] text-[var(--store-text-muted)] line-through tabular-nums">
                           {rp.originalPrice.toLocaleString('en-US')}
                         </span>
                       )}
@@ -1550,7 +1718,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             <span className="text-[10px] text-[var(--store-text-muted)] font-bold truncate">
               {selectedVariant ? formatOptionLabel(selectedVariant.name, product.name) : product.name}
             </span>
-            <span className="text-base font-black text-emerald-500 font-mono leading-tight">
+            <span className="text-base font-black text-emerald-500 tabular-nums leading-tight">
               {finalDisplayPrice.toLocaleString('en-US')} {t('common.currency')}
             </span>
           </div>
