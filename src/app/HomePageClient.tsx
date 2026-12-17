@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { getLocalizedProductField, localizeCategoryName } from '@/lib/product-i18n';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ShoppingCart, ShieldCheck, FileText, ChevronDown, PackageX, Check, LogIn, Search, X, Headphones, LayoutGrid, Plus, Loader2 } from 'lucide-react';
@@ -663,8 +664,8 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
     // 1. Live Instant Search Query Match (any character typed matches name, description, or type)
     const term = searchQuery.trim().toLowerCase();
     if (term) {
-      const matchName = (p.name || '').toLowerCase().includes(term);
-      const matchDesc = (p.description || '').toLowerCase().includes(term);
+      const matchName = (p.name || '').toLowerCase().includes(term) || (p.nameEn || '').toLowerCase().includes(term) || (p.nameFr || '').toLowerCase().includes(term);
+      const matchDesc = (p.description || '').toLowerCase().includes(term) || (p.descriptionEn || '').toLowerCase().includes(term) || (p.descriptionFr || '').toLowerCase().includes(term);
       const matchType = (p.type || '').toLowerCase().includes(term);
       if (!matchName && !matchDesc && !matchType) return false;
     }
@@ -691,16 +692,6 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
 
   return (
     <div className="pb-24">
-      <style>{
-        `
-        @keyframes scroll {
-          0% { transform: translateX(0); }
-          100% { transform: translateX(calc(-100% / 3)); }
-        }
-        `
-      }</style>
-
-      
       {/* Top Announcement Ticker Bar */}
       <div className="w-full border-b border-black/5 dark:border-white/5 bg-slate-100 dark:bg-[#131417] shadow-2xs">
         <TopTicker />
@@ -876,7 +867,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                   }`}
                 >
                   {cat.emoji && <CategoryIcon value={cat.emoji} sizeClass="w-4 h-4" />}
-                  <span>{localizeCategory(cat.name)}</span>
+                  <span>{localizeCategoryName(cat.name, lang)}</span>
                 </button>
               );
             }) : (
@@ -1009,7 +1000,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                 </Link>
                 <div className="p-2.5 sm:p-4 border-t border-[var(--store-border)]/60 flex-1 flex flex-col justify-between gap-2 sm:gap-2.5 bg-[var(--store-card)]">
                   <Link href={`/product/${product.id}`}>
-                    <h2 className="font-bold text-[var(--store-text)] text-xs sm:text-sm line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem] leading-snug hover:text-[var(--store-primary)] transition-colors" title={product.name}>{product.name}</h2>
+                    <h2 className="font-bold text-[var(--store-text)] text-xs sm:text-sm line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem] leading-snug hover:text-[var(--store-primary)] transition-colors" title={getLocalizedProductField(product, 'name', lang)}>{getLocalizedProductField(product, 'name', lang)}</h2>
                   </Link>
                   <div className="flex items-end sm:items-center justify-between gap-1 sm:gap-2 flex-wrap pt-1 mt-auto">
                     {product.priceUnspecified ? (
@@ -1146,7 +1137,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
             return (
               <div className="space-y-6 sm:space-y-8">
                 {sections.map(({ cat, prods }) =>
-                  renderSection(cat.emoji, cat.name, cat.slug, prods, true)
+                  renderSection(cat.emoji, localizeCategoryName(cat.name, lang), cat.slug, prods, true)
                 )}
                 {uncategorized.length > 0 &&
                   renderSection('📦', t('store.otherProducts'), '__other__', uncategorized, false)}

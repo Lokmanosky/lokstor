@@ -2,9 +2,10 @@
 import { usePathname, useRouter } from 'next/navigation';
 
 import Link from 'next/link';
-import { ShieldCheck, Lock, Sparkles, CreditCard, ShoppingCart, Search, Eye, EyeOff, X, UserPlus, LogOut, User, Globe, Moon, Sun, Settings, Menu, Bell, Smartphone, Download, Wrench, ExternalLink } from 'lucide-react';
+import { ShieldCheck, Lock, Sparkles, CreditCard, ShoppingCart, Search, Eye, EyeOff, X, UserPlus, LogOut, User, Globe, Moon, Sun, Settings, Menu, Bell, Smartphone, Download, Wrench, ExternalLink, ChevronDown } from 'lucide-react';
 import { useStoreSettings, StoreSettingsProvider, DEFAULT_TICKER_ITEMS } from '@/lib/store-settings';
 import { ReactNode, useState, useEffect } from 'react';
+import { getLocalizedProductField, localizeCategoryName } from '@/lib/product-i18n';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
 import { useTranslation } from '@/lib/i18n-context';
@@ -176,6 +177,7 @@ function NavBar() {
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
+  const [catsDropdownOpen, setCatsDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [productsList, setProductsList] = useState<any[]>([]);
@@ -232,7 +234,15 @@ function NavBar() {
   const matchingProducts = searchQuery.trim()
     ? productsList.filter(p => {
         const q = searchQuery.trim().toLowerCase();
-        return (p.name || '').toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q) || (p.type || '').toLowerCase().includes(q);
+        return (
+          (p.name || '').toLowerCase().includes(q) ||
+          (p.nameEn || '').toLowerCase().includes(q) ||
+          (p.nameFr || '').toLowerCase().includes(q) ||
+          (p.description || '').toLowerCase().includes(q) ||
+          (p.descriptionEn || '').toLowerCase().includes(q) ||
+          (p.descriptionFr || '').toLowerCase().includes(q) ||
+          (p.type || '').toLowerCase().includes(q)
+        );
       }).slice(0, 6)
     : [];
 
@@ -427,7 +437,8 @@ function NavBar() {
           setError('تم حظر النافذة المنبثقة من المتصفح (Brave/Chrome). يرجى الضغط على أيقونة الدرع أو القفل في شريط العنوان والسماح بالنوافذ.');
         }
       } else if (err?.code === 'auth/unauthorized-domain') {
-        setError('هذا النطاق غير مصرح به في Firebase Auth. يرجى إضافة lokstor.vercel.app في إعدادات Firebase.');
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+        setError(`هذا النطاق (${host}) غير مصرح به في Firebase Auth. أضفه في إعدادات Firebase أو افتح عبر http://localhost:3000`);
       } else {
         setError(err?.message || 'تعذّر تسجيل الدخول عبر Google، حاول مجدداً');
       }
@@ -442,7 +453,7 @@ function NavBar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
         
         {/* Right (Menu Toggle & Logo & Links) */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0">
           {/* Mobile Menu Toggle Button (تم نقله إلى شريط التنقل السفلي في الجوال) */}
           <button 
             onClick={() => setMobileMenuOpen(true)}
@@ -464,33 +475,71 @@ function NavBar() {
             </span>
           </Link>
           
-          {/* Menu Links with Category Filter (synced dynamically with storeCategories, text only) */}
-          <nav className="hidden md:flex items-center gap-3.5 lg:gap-4 text-sm font-medium text-[var(--store-text)] dark:text-white min-w-0 flex-1 overflow-x-auto no-scrollbar py-1">
-            <Link href="/?tab=all" onClick={() => handleNavCategory('all')} className="hover:text-[var(--store-text)] transition-colors whitespace-nowrap">
-              {t('nav.all')}
+          {/* Menu Links with Categories Dropdown (clean, uncluttered, synced with storeCategories) */}
+          <nav className="hidden md:flex items-center gap-4 lg:gap-5 text-sm font-medium text-[var(--store-text)] dark:text-white">
+            <Link href="/?tab=all" onClick={() => { handleNavCategory('all'); setCatsDropdownOpen(false); }} className="hover:text-emerald-500 transition-colors whitespace-nowrap">
+              {lang === 'ar' ? 'الرئيسية' : lang === 'fr' ? 'Accueil' : 'Home'}
             </Link>
-            {storeCats.length > 0 ? (
-              storeCats.map((cat) => {
-                const tabKey = (cat.slug || cat.name || '').trim();
-                const cleanName = (cat.name || '').replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+/u, '').trim() || cat.name;
-                return (
-                  <Link
-                    key={cat.id}
-                    href={`/?tab=${encodeURIComponent(tabKey)}`}
-                    onClick={() => handleNavCategory(tabKey)}
-                    className="hover:text-[var(--store-text)] transition-colors whitespace-nowrap"
-                  >
-                    {cleanName}
-                  </Link>
-                );
-              })
-            ) : (
-              <>
-                <Link href="/?tab=digital" onClick={() => handleNavCategory('digital')} className="hover:text-[var(--store-text)] transition-colors whitespace-nowrap">{t('nav.digital')}</Link>
-                <Link href="/?tab=subscription" onClick={() => handleNavCategory('subscription')} className="hover:text-[var(--store-text)] transition-colors whitespace-nowrap">{t('nav.subs')}</Link>
-                <Link href="/?tab=games" onClick={() => handleNavCategory('games')} className="hover:text-[var(--store-text)] transition-colors whitespace-nowrap">{t('nav.games').replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+/u, '').trim()}</Link>
-              </>
-            )}
+
+            {/* Categories Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setCatsDropdownOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
+                  catsDropdownOpen
+                    ? 'bg-[var(--store-card)] text-emerald-500'
+                    : 'hover:text-emerald-500'
+                }`}
+              >
+                <span>{lang === 'ar' ? 'الأقسام' : lang === 'fr' ? 'Catégories' : 'Categories'}</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${catsDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {catsDropdownOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setCatsDropdownOpen(false)} />
+                  <div className="absolute top-full start-0 mt-2 w-60 bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl shadow-2xl p-1.5 z-50 space-y-0.5">
+                    <Link
+                      href="/?tab=all"
+                      onClick={() => { handleNavCategory('all'); setCatsDropdownOpen(false); }}
+                      className="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[var(--store-text)] hover:bg-[var(--store-hover)] hover:text-emerald-500 transition-colors"
+                    >
+                      <span>{t('nav.all')}</span>
+                    </Link>
+                    {storeCats.length > 0 ? (
+                      storeCats.map((cat) => {
+                        const tabKey = (cat.slug || cat.name || '').trim();
+                        const cleanName = localizeCategoryName(cat.name, lang);
+                        return (
+                          <Link
+                            key={cat.id}
+                            href={`/?tab=${encodeURIComponent(tabKey)}`}
+                            onClick={() => { handleNavCategory(tabKey); setCatsDropdownOpen(false); }}
+                            className="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[var(--store-text)] hover:bg-[var(--store-hover)] hover:text-emerald-500 transition-colors"
+                          >
+                            <span>{cleanName}</span>
+                          </Link>
+                        );
+                      })
+                    ) : (
+                      <>
+                        <Link href="/?tab=digital" onClick={() => { handleNavCategory('digital'); setCatsDropdownOpen(false); }} className="block px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[var(--store-text)] hover:bg-[var(--store-hover)] hover:text-emerald-500 transition-colors">{t('nav.digital')}</Link>
+                        <Link href="/?tab=subscription" onClick={() => { handleNavCategory('subscription'); setCatsDropdownOpen(false); }} className="block px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[var(--store-text)] hover:bg-[var(--store-hover)] hover:text-emerald-500 transition-colors">{t('nav.subs')}</Link>
+                        <Link href="/?tab=games" onClick={() => { handleNavCategory('games'); setCatsDropdownOpen(false); }} className="block px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[var(--store-text)] hover:bg-[var(--store-hover)] hover:text-emerald-500 transition-colors">{t('nav.games').replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+/u, '').trim()}</Link>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <Link href="/faq" onClick={() => setCatsDropdownOpen(false)} className="hover:text-emerald-500 transition-colors whitespace-nowrap">
+              {lang === 'ar' ? 'الأسئلة الشائعة' : lang === 'fr' ? 'FAQ' : 'FAQ'}
+            </Link>
+            <Link href="/contact" onClick={() => setCatsDropdownOpen(false)} className="hover:text-emerald-500 transition-colors whitespace-nowrap">
+              {lang === 'ar' ? 'تواصل معنا' : lang === 'fr' ? 'Contact' : 'Contact Us'}
+            </Link>
             {s.heroPhrases?.promoBannerEnabled !== false && (
               <Link
                 href={s.heroPhrases?.promoBannerHref || '/redotpay-promo-code'}
@@ -503,24 +552,8 @@ function NavBar() {
           </nav>
         </div>
 
-        {/* Search Icon Trigger (opens search bar below header) */}
-        <div className="flex-shrink-0 hidden md:block relative">
-          <button
-            type="button"
-            onClick={() => setIsSearchFocused((v) => !v)}
-            aria-label={t('nav.search')}
-            title={t('nav.search')}
-            className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl border transition-all cursor-pointer shadow-2xs active:scale-95 ${
-              isSearchFocused
-                ? 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
-                : 'border-[var(--store-border)] text-[var(--store-text-muted)] hover:text-emerald-500 hover:border-emerald-500/50 hover:bg-[var(--store-card)]'
-            }`}
-          >
-            <Search className="w-4 h-4 sm:w-5 sm:h-5" />
-          </button>
-
-          {/* Search Panel below top bar */}
-          {isSearchFocused && (
+        {/* Search Panel below top bar */}
+        {isSearchFocused && (
             <>
               <div className="fixed inset-0 z-40 bg-[rgba(0,0,0,0.6)] backdrop-blur-[1px]" onClick={() => setIsSearchFocused(false)} />
               <div className="fixed top-[72px] left-1/2 -translate-x-1/2 w-[92vw] max-w-2xl bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl shadow-2xl overflow-hidden z-50 p-4 space-y-3 max-h-[75vh] overflow-y-auto">
@@ -607,7 +640,7 @@ function NavBar() {
                             />
                             <div className="min-w-0">
                               <div className="text-xs font-bold text-[var(--store-text)] truncate group-hover:text-emerald-500 transition-colors">
-                                {p.name}
+                                {getLocalizedProductField(p, 'name', lang)}
                               </div>
                               <div className="text-[10px] font-semibold flex items-center gap-1 mt-0.5 text-[var(--store-text-muted)]">
                                 <span className={`w-1.5 h-1.5 rounded-full ${p.status === 'out_of_stock' ? 'bg-rose-500' : 'bg-emerald-500'}`} />
@@ -652,7 +685,7 @@ function NavBar() {
                           />
                           <div className="min-w-0">
                             <div className="text-xs font-bold text-[var(--store-text)] truncate group-hover:text-emerald-500 transition-colors">
-                              {p.name}
+                              {getLocalizedProductField(p, 'name', lang)}
                             </div>
                             <div className="text-[10px] font-semibold flex items-center gap-1 mt-0.5 text-[var(--store-text-muted)]">
                               <span className={`w-1.5 h-1.5 rounded-full ${p.status === 'out_of_stock' ? 'bg-rose-500' : 'bg-emerald-500'}`} />
@@ -670,13 +703,25 @@ function NavBar() {
               </div>
             </>
           )}
-        </div>
 
         {/* Left (Theme, Lang, Auth, Cart) */}
         <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
           
-          {/* Theme & Language Toggles */}
+          {/* Search, Theme & Language Toggles */}
           <div className="flex items-center gap-1 border-l border-[var(--store-border)] pl-1 sm:pl-2 ml-0.5 sm:ml-1 relative">
+            <button
+              type="button"
+              onClick={() => setIsSearchFocused((v) => !v)}
+              aria-label={t('nav.search')}
+              title={t('nav.search')}
+              className={`hidden md:flex w-8 h-8 sm:w-10 sm:h-10 items-center justify-center rounded-xl border transition-all flex-shrink-0 cursor-pointer shadow-2xs active:scale-95 ${
+                isSearchFocused
+                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
+                  : 'border-[var(--store-border)] text-[var(--store-text-muted)] hover:text-emerald-500 hover:border-emerald-500/50 hover:bg-[var(--store-card)]'
+              }`}
+            >
+              <Search className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
             <button 
               onClick={handleToggleTheme}
               className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl border border-[var(--store-border)] text-[var(--store-text-muted)] hover:text-amber-400 hover:border-amber-400/40 hover:bg-[var(--store-card)] transition-all flex-shrink-0 cursor-pointer shadow-2xs active:scale-95"
@@ -729,7 +774,7 @@ function NavBar() {
                   <div className="w-8 h-8 rounded-full bg-[var(--store-primary)]/10 border border-[var(--store-primary)]/20 flex items-center justify-center text-[var(--store-primary)]">
                     <User className="w-4.5 h-4.5" />
                   </div>
-                  <span className="truncate max-w-[100px]">{user.displayName || user.email?.split('@')[0]}</span>
+                  <span className="hidden lg:inline truncate max-w-[100px]">{user.displayName || user.email?.split('@')[0]}</span>
                 </Link>
 
                 {isAdmin && (

@@ -9,7 +9,7 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
   LayoutDashboard, ShoppingCart, Package, BarChart3, Eye,
   Settings, ChevronLeft, ChevronUp, ChevronDown, AlertTriangle, Boxes,
-  Sun, Moon, Store, FolderOpen, Star, Megaphone, Tag, History, Loader2, ArrowUpDown, RotateCcw
+  Sun, Moon, Store, FolderOpen, Star, Megaphone, Tag, History, Loader2, ArrowUpDown, RotateCcw, HelpCircle, EyeOff
 } from 'lucide-react';
 
 interface Props { open: boolean; setOpen: (v: boolean) => void; isMobile?: boolean; }
@@ -24,6 +24,7 @@ export default function AdminSidebar({ open, setOpen, isMobile }: Props) {
   const [theme, setTheme] = useState('light');
   const [isReordering, setIsReordering] = useState(false);
   const [customOrder, setCustomOrder] = useState<string[] | null>(null);
+  const [hiddenItems, setHiddenItems] = useState<string[]>([]);
 
   useEffect(() => {
     try {
@@ -31,6 +32,11 @@ export default function AdminSidebar({ open, setOpen, isMobile }: Props) {
       if (savedOrder) {
         const parsed = JSON.parse(savedOrder);
         if (Array.isArray(parsed)) setCustomOrder(parsed);
+      }
+      const savedHidden = localStorage.getItem('admin_sidebar_hidden');
+      if (savedHidden) {
+        const parsedHidden = JSON.parse(savedHidden);
+        if (Array.isArray(parsedHidden)) setHiddenItems(parsedHidden);
       }
     } catch {}
   }, []);
@@ -101,6 +107,7 @@ export default function AdminSidebar({ open, setOpen, isMobile }: Props) {
     { href: '/admin/inventory', label: t('nav.adminInventory'), icon: Boxes },
     { href: '/admin/reviews', label: t('nav.adminReviews'), icon: Star, badge: pendingReviewsCount },
     { href: '/admin/logs', label: t('nav.adminLogs'), icon: History },
+    { href: '/admin/faq', label: 'الأسئلة الشائعة', icon: HelpCircle },
     { href: '/admin/settings', label: t('nav.adminSettings'), icon: Settings },
   ];
 
@@ -125,10 +132,22 @@ export default function AdminSidebar({ open, setOpen, isMobile }: Props) {
     } catch {}
   };
 
+  const toggleHideItem = (href: string) => {
+    setHiddenItems((prev) => {
+      const next = prev.includes(href) ? prev.filter((h) => h !== href) : [...prev, href];
+      try {
+        localStorage.setItem('admin_sidebar_hidden', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
   const resetSidebarOrder = () => {
     setCustomOrder(null);
+    setHiddenItems([]);
     try {
       localStorage.removeItem('admin_sidebar_order');
+      localStorage.removeItem('admin_sidebar_hidden');
     } catch {}
   };
 
@@ -208,12 +227,12 @@ export default function AdminSidebar({ open, setOpen, isMobile }: Props) {
               <ArrowUpDown className="w-3 h-3" />
               <span>{isReordering ? 'إنهاء الترتيب' : 'ترتيب القائمة'}</span>
             </button>
-            {customOrder && (
+            {(customOrder || hiddenItems.length > 0) && (
               <button
                 type="button"
                 onClick={resetSidebarOrder}
                 className="p-1 rounded-md text-[var(--admin-text-muted)] hover:text-[var(--admin-primary)] hover:bg-[var(--admin-hover)] cursor-pointer"
-                title="إعادة للترتيب الافتراضي"
+                title="إعادة للترتيب والإظهار الافتراضي"
               >
                 <RotateCcw className="w-3 h-3" />
               </button>
@@ -221,11 +240,13 @@ export default function AdminSidebar({ open, setOpen, isMobile }: Props) {
           </div>
         )}
         {navItems.map(({ href, label, icon: Icon, badge }, idx) => {
+          const isHidden = hiddenItems.includes(href);
+          if (!isReordering && isHidden) return null;
           const isActive = href === '/admin' ? pathname === '/admin' : pathname.startsWith(href);
           const showLabel = isMobile || open;
           const activeBorder = lang === 'ar' ? 'border-r-2' : 'border-l-2';
           return (
-            <div key={href} className="flex items-center gap-1">
+            <div key={href} className={`flex items-center gap-1 transition-opacity ${isHidden ? 'opacity-45' : ''}`}>
               <Link
                 href={href}
                 onClick={() => { if (isMobile) setOpen(false); }}
@@ -251,6 +272,18 @@ export default function AdminSidebar({ open, setOpen, isMobile }: Props) {
               </Link>
               {isReordering && showLabel && (
                 <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleHideItem(href)}
+                    className={`p-1 rounded border transition-colors cursor-pointer ${
+                      isHidden
+                        ? 'border-rose-500/40 bg-rose-500/10 text-rose-500'
+                        : 'border-[var(--admin-border)] bg-[var(--admin-card)] text-[var(--admin-text-muted)] hover:text-[var(--admin-primary)]'
+                    }`}
+                    title={isHidden ? 'إظهار القسم' : 'إخفاء القسم'}
+                  >
+                    {isHidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                  </button>
                   <button
                     type="button"
                     onClick={() => moveSidebarItem(idx, 'up')}

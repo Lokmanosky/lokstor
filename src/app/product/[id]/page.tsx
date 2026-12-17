@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n-context';
 import { useStoreSettings } from '@/lib/store-settings';
 import { parseProductDescription, formatOptionLabel, groupVariantsByTypeAndDuration, PRODUCT_FAQ_ITEMS } from './product-helpers';
+import { getLocalizedProductField, getLocalizedVariantField, getLocalizedProductFeatures, getLocalizedProductFaqs, localizeOptionText } from '@/lib/product-i18n';
 import { Star, 
   ArrowRight, 
   CheckCircle2, 
@@ -548,22 +549,23 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
     return s > 0 && s < 20 ? s : null;
   })();
 
-  const activeDescription = (selectedVariant?.description || '').trim() || product.description;
-  const parsedDescription = parseProductDescription(activeDescription, product.features);
+  const localizedProductName = getLocalizedProductField(product, 'name', lang);
+  const localizedProductDesc = getLocalizedProductField(product, 'description', lang);
+  const localizedVariantDesc = selectedVariant ? getLocalizedVariantField(selectedVariant, 'description', lang) : '';
+  const activeDescription = localizedVariantDesc.trim() || localizedProductDesc;
+  const localizedFeatures = getLocalizedProductFeatures(product, lang);
+  const parsedDescription = parseProductDescription(activeDescription, localizedFeatures);
   const deliveryTimeText =
-    ((product as Product & { deliveryTime?: string }).deliveryTime || '').trim() ||
+    getLocalizedProductField(product, 'deliveryTime', lang).trim() ||
     (lang === 'ar' ? 'وقت التسليم: فوري / خلال دقائق' : lang === 'fr' ? 'Livraison : instantanée / en quelques minutes' : 'Delivery: Instant / within minutes');
   const hasActiveWarranty = selectedVariant
     ? (selectedVariant.hasWarranty !== undefined ? Boolean(selectedVariant.hasWarranty) : Boolean(product.hasWarranty))
     : Boolean(product.hasWarranty);
   const activeWarrantyText =
-    (selectedVariant?.warrantyText || product.warrantyText || '').trim() ||
+    (selectedVariant ? getLocalizedVariantField(selectedVariant, 'warrantyText', lang) : '').trim() ||
+    getLocalizedProductField(product, 'warrantyText', lang).trim() ||
     (lang === 'ar' ? 'ضمان رسمي كامل طوال مدة الاشتراك' : lang === 'fr' ? 'Garantie officielle complète' : 'Full official warranty for the entire duration');
-  const customFaqs = Array.isArray(product.faqs)
-    ? product.faqs
-        .filter((f) => f && f.question?.trim() && f.answer?.trim())
-        .map((f) => ({ q: f.question.trim(), a: f.answer.trim() }))
-    : [];
+  const customFaqs = getLocalizedProductFaqs(product, lang);
   const faqItems = customFaqs.length > 0 ? customFaqs : (PRODUCT_FAQ_ITEMS[lang] || PRODUCT_FAQ_ITEMS.ar);
 
   const checkoutHref = isOutOfStock
@@ -627,7 +629,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           </>
         )}
         <span className="text-[var(--store-text)] font-bold truncate max-w-xs sm:max-w-md">
-          {product.name}
+          {localizedProductName}
         </span>
       </nav>
 
@@ -833,7 +835,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
           {/* 1. Title */}
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-[var(--store-text)] leading-snug tracking-tight">
-            {product.name}
+            {localizedProductName}
           </h1>
 
           {/* 2. Highlighted Price Box */}
@@ -975,7 +977,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                                       isGroupSelected ? 'font-black text-[var(--store-text)]' : 'font-bold text-[var(--store-text)]'
                                     }`}
                                   >
-                                    {grp.accountType}
+                                    {localizeOptionText(grp.accountType, lang)}
                                   </span>
                                   <span
                                     className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border transition-colors ${
@@ -1012,7 +1014,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                               <span className="w-5 h-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0">
                                 <Check className="w-3 h-3 stroke-[3]" />
                               </span>
-                              <span className="truncate">{selectedDurationItem?.durationLabel}</span>
+                              <span className="truncate">{localizeOptionText(selectedDurationItem?.durationLabel || '', lang)}</span>
                               {durSavePct > 0 && (
                                 <span className="text-[10px] font-black px-2 py-0.5 rounded bg-amber-400 text-slate-950 shrink-0">
                                   {t('store.save')} {durSavePct}%
@@ -1061,7 +1063,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                                       >
                                         {isDurSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                                       </span>
-                                      <span className="truncate">{item.durationLabel}</span>
+                                      <span className="truncate">{localizeOptionText(item.durationLabel, lang)}</span>
                                     </div>
                                     <div className="flex items-center gap-1.5 shrink-0">
                                       <span className="font-black text-emerald-500 tabular-nums">
@@ -1086,9 +1088,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                         <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/[0.08] border border-emerald-500/20 rounded-xl px-3 py-2.5 font-semibold">
                           <Sparkles className="w-3.5 h-3.5 shrink-0" />
                           <span>
-                            {selectedVariant.description?.trim()
-                              ? selectedVariant.description.trim().split('\n')[0]
-                              : `${t('product.selectedPackage')} ${formatOptionLabel(selectedVariant.name, product.name)}`}
+                            {localizedVariantDesc.trim()
+                              ? localizedVariantDesc.trim().split('\n')[0]
+                              : `${t('product.selectedPackage')} ${localizeOptionText(formatOptionLabel(selectedVariant.name, product.name), lang)}`}
                           </span>
                         </div>
                       )}
@@ -1135,7 +1137,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                               {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                             </span>
                             <span className={`text-xs sm:text-sm truncate ${isSelected ? 'font-black text-[var(--store-text)]' : 'font-bold text-[var(--store-text)]'}`}>
-                              {formatOptionLabel(v.name, product.name)}
+                              {localizeOptionText(getLocalizedVariantField(v, 'name', lang) || formatOptionLabel(v.name, product.name), lang)}
                             </span>
                             {v.unlimitedStock === false && Number(v.stock ?? 0) <= 0 && (
                               <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500 shrink-0">
@@ -1874,7 +1876,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                     {rpImg && (
                       <img
                         src={rpImg}
-                        alt={rp.name}
+                        alt={getLocalizedProductField(rp, 'name', lang)}
                         className={`w-full h-full object-contain p-1.5 transition-transform duration-300 ${rpOutOfStock ? 'grayscale opacity-80' : 'group-hover:scale-105'}`}
                       />
                     )}
@@ -1893,7 +1895,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                   </div>
                   <div className="space-y-1.5">
                     <h3 className="text-xs sm:text-sm font-bold text-[var(--store-text)] line-clamp-2 leading-snug">
-                      {rp.name}
+                      {getLocalizedProductField(rp, 'name', lang)}
                     </h3>
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-sm font-black text-emerald-600 dark:text-white tabular-nums">
@@ -1925,7 +1927,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] inset-x-3 z-40 md:hidden bg-[var(--store-card)]/95 backdrop-blur-xl border border-[var(--store-border)] rounded-2xl p-2.5 shadow-2xl flex items-center justify-between gap-3">
           <div className="flex flex-col min-w-0">
             <span className="text-[10px] text-[var(--store-text-muted)] font-bold truncate">
-              {selectedVariant ? formatOptionLabel(selectedVariant.name, product.name) : product.name}
+              {selectedVariant ? localizeOptionText(getLocalizedVariantField(selectedVariant, 'name', lang) || formatOptionLabel(selectedVariant.name, product.name), lang) : localizedProductName}
             </span>
             <span className="text-base font-black text-emerald-600 dark:text-white tabular-nums leading-tight">
               {finalDisplayPrice.toLocaleString('en-US')} {t('common.currency')}

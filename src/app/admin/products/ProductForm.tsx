@@ -987,6 +987,31 @@ export default function ProductForm({ productId }: ProductFormProps) {
               <textarea className={inputCls + ' h-28 resize-none'} value={form.description || ''} onChange={e => set('description', e.target.value)} placeholder="وصف تفصيلي للمنتج..." />
             </div>
 
+            {/* Multilingual Product Fields (English / Français) */}
+            <details className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg)] p-3.5">
+              <summary className="text-xs font-bold text-[var(--admin-text)] cursor-pointer select-none flex items-center gap-2">
+                <span>🌐 ترجمة المنتج (English / Français) — اختياري</span>
+              </summary>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 pt-3 border-t border-[var(--admin-border)]">
+                <div>
+                  <label className={labelCls}>الاسم بالإنجليزية (English Name)</label>
+                  <input className={inputCls} dir="ltr" value={form.nameEn || ''} onChange={e => set('nameEn', e.target.value)} placeholder="Product name in English..." />
+                </div>
+                <div>
+                  <label className={labelCls}>الاسم بالفرنسية (Nom en français)</label>
+                  <input className={inputCls} dir="ltr" value={form.nameFr || ''} onChange={e => set('nameFr', e.target.value)} placeholder="Nom du produit en français..." />
+                </div>
+                <div>
+                  <label className={labelCls}>الوصف بالإنجليزية (English Description)</label>
+                  <textarea className={inputCls + ' h-24 resize-y'} dir="ltr" value={form.descriptionEn || ''} onChange={e => set('descriptionEn', e.target.value)} placeholder="Detailed description in English..." />
+                </div>
+                <div>
+                  <label className={labelCls}>الوصف بالفرنسية (Description en français)</label>
+                  <textarea className={inputCls + ' h-24 resize-y'} dir="ltr" value={form.descriptionFr || ''} onChange={e => set('descriptionFr', e.target.value)} placeholder="Description détaillée en français..." />
+                </div>
+              </div>
+            </details>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className={labelCls}>التصنيف</label>
