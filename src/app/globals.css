@@ -196,19 +196,24 @@ body {
   color: var(--admin-sidebar-muted) !important;
 }
 
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--store-border) transparent;
+}
 .custom-scrollbar::-webkit-scrollbar {
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: var(--store-bg); 
-  border-radius: 8px;
+  background: transparent;
+  border-radius: 9999px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--store-border); 
-  border-radius: 8px;
+  background: var(--store-border);
+  border-radius: 9999px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: var(--store-primary); 
+  background: var(--store-primary);
 }
 
 /* Hide scrollbar across all browsers */
@@ -225,4 +230,100 @@ body {
 @keyframes scroll {
   0% { transform: translateX(0); }
   100% { transform: translateX(calc(-100% / 3)); }
+}
+
+@keyframes scrollReviews {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(calc(100% / 3)); }
+}
+.animate-scroll-reviews {
+  animation: scrollReviews 32s linear infinite;
+}
+.animate-scroll-reviews:hover {
+  animation-play-state: paused;
+}
+
+@keyframes logoSignatureSpin {
+  0%, 72%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  8% {
+    transform: scale(0.85) rotate(-18deg);
+  }
+  18% {
+    transform: scale(1.12) rotate(360deg);
+  }
+  28% {
+    transform: scale(1) rotate(360deg);
+  }
+}
+
+@keyframes brandLeadDance {
+  0%, 72%, 100% {
+    transform: translateY(0) scale(1) rotate(0deg);
+    opacity: 1;
+    color: inherit;
+    text-shadow: none;
+  }
+  6% {
+    transform: translateY(-7px) scale(1.25) rotate(-14deg);
+    color: #10b981;
+    text-shadow: 0 4px 14px rgba(16, 185, 129, 0.55);
+  }
+  14% {
+    transform: translateY(2px) scale(0.92) rotate(12deg);
+    color: #34d399;
+  }
+  22% {
+    transform: translateY(-4px) scale(1.12) rotate(360deg);
+    color: #10b981;
+  }
+  32% {
+    transform: translateY(0) scale(1) rotate(360deg);
+    color: inherit;
+  }
+}
+
+@keyframes brandLetterDance {
+  0%, 72%, 100% {
+    transform: translateY(0) scale(1) rotate(0deg);
+    opacity: 1;
+    color: inherit;
+    text-shadow: none;
+  }
+  14% {
+    opacity: 0.2;
+    transform: translateY(6px) scale(0.75);
+  }
+  24% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.16) rotate(-5deg);
+    color: #10b981;
+    text-shadow: 0 2px 10px rgba(16, 185, 129, 0.45);
+  }
+  34% {
+    transform: translateY(1px) scale(0.97) rotate(3deg);
+    color: #34d399;
+  }
+  44% {
+    transform: translateY(0) scale(1) rotate(0deg);
+    color: inherit;
+  }
+}
+
+.brand-logo-spin {
+  animation: logoSignatureSpin 5.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+.brand-lead-dance {
+  display: inline-block;
+  animation: brandLeadDance 5.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.brand-letter-dance {
+  display: inline-block;
+  animation: brandLetterDance 5.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
 }

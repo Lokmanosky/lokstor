@@ -468,10 +468,22 @@ function NavBar() {
             <img 
               src={s.logoImageUrl || '/logo-round.png'} 
               alt={s.storeName || 'logo'} 
-              className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl object-contain border border-[var(--store-border)] flex-shrink-0 shadow-2xs" 
+              className="w-8 h-8 sm:w-10 sm:h-10 rounded-full object-cover flex-shrink-0 brand-logo-spin" 
             />
-            <span className="font-black text-xs sm:text-sm tracking-wide text-[var(--store-text)] uppercase truncate select-none max-w-[85px] xs:max-w-[130px] sm:max-w-none">
-              {s.storeName}
+            <span
+              dir="ltr"
+              className="font-black text-xs sm:text-sm tracking-wider text-[var(--store-text)] uppercase truncate select-none max-w-[95px] xs:max-w-[140px] sm:max-w-none inline-flex items-center"
+              aria-label={s.storeName}
+            >
+              {(s.storeName || 'LOKSTOR').split('').map((ch, idx) => (
+                <span
+                  key={idx}
+                  className={idx < 2 ? 'brand-lead-dance' : 'brand-letter-dance'}
+                  style={{ animationDelay: `${idx < 2 ? idx * 90 : 180 + (idx - 2) * 85}ms` }}
+                >
+                  {ch === ' ' ? '\u00A0' : ch}
+                </span>
+              ))}
             </span>
           </Link>
           
@@ -556,7 +568,7 @@ function NavBar() {
         {isSearchFocused && (
             <>
               <div className="fixed inset-0 z-40 bg-[rgba(0,0,0,0.6)] backdrop-blur-[1px]" onClick={() => setIsSearchFocused(false)} />
-              <div className="fixed top-[72px] left-1/2 -translate-x-1/2 w-[92vw] max-w-2xl bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl shadow-2xl overflow-hidden z-50 p-4 space-y-3 max-h-[75vh] overflow-y-auto">
+              <div className="fixed top-[72px] left-1/2 -translate-x-1/2 w-[92vw] max-w-2xl bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl shadow-2xl overflow-hidden z-50 p-4 space-y-3 max-h-[75vh] overflow-y-auto custom-scrollbar">
                 {/* Search Input inside opened bar */}
                 <form onSubmit={handleSearch} className="relative flex items-center gap-2">
                   <div className="relative flex-1">

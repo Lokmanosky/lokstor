@@ -301,7 +301,7 @@ function AddReviewModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
   );
 }
 
-function ReviewsCarousel() {
+function ReviewsCarousel({ products = [] }: { products?: any[] }) {
   const { t, lang } = useTranslation();
   const [reviews, setReviews] = useState<any[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -322,91 +322,115 @@ function ReviewsCarousel() {
     return () => unsub();
   }, []);
 
+  const ACCENTS = [
+    { star: 'text-emerald-400', ring: 'border-emerald-500/50 shadow-[0_0_24px_rgba(16,185,129,0.28)]', glow: 'from-emerald-500/10' },
+    { star: 'text-sky-400', ring: 'border-sky-500/50 shadow-[0_0_24px_rgba(56,189,248,0.28)]', glow: 'from-sky-500/10' },
+    { star: 'text-violet-400', ring: 'border-violet-500/50 shadow-[0_0_24px_rgba(167,139,250,0.28)]', glow: 'from-violet-500/10' },
+    { star: 'text-amber-400', ring: 'border-amber-500/50 shadow-[0_0_24px_rgba(251,191,36,0.28)]', glow: 'from-amber-500/10' },
+  ];
+
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-16 mb-12">
-      <div className="flex items-center justify-between gap-4 mb-6">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <h2 className="text-2xl font-black text-[var(--store-text)]">{t('store.testimonials')}</h2>
+      <div className="text-center space-y-3 mb-8">
+        <h2 className="text-2xl sm:text-4xl font-black text-[var(--store-text)] tracking-tight">
+          {t('store.testimonials')}
+        </h2>
+        <div className="flex items-center justify-center gap-3 flex-wrap">
           {reviews.length > 0 && (
-            <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20 font-bold hidden sm:inline-flex items-center gap-1">
-              <StarIcon className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-              <span>{reviews.length} {lang === 'ar' ? 'تقييم موثق' : 'verified reviews'}</span>
+            <span className="text-xs px-3 py-1 rounded-full bg-[var(--store-card)] text-[var(--store-text-muted)] border border-[var(--store-border)] font-bold inline-flex items-center gap-1.5">
+              <StarIcon className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+              <span>{reviews.length} {lang === 'ar' ? 'تقييم موثق' : lang === 'fr' ? 'avis vérifiés' : 'verified reviews'}</span>
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-sm transition-all cursor-pointer active:scale-95"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>{lang === 'ar' ? 'أضف تقييمك' : lang === 'fr' ? 'Laisser un avis' : 'Add Review'}</span>
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-black shadow-md hover:shadow-emerald-500/20 transition-all cursor-pointer active:scale-95"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{lang === 'ar' ? 'أضف تقييمك' : lang === 'fr' ? 'Laisser un avis' : 'Add Review'}</span>
-        </button>
       </div>
       
       {reviews.length === 0 ? (
-        <div className="p-8 rounded-3xl bg-[#161b22] border border-[#30363d] text-center space-y-3 max-w-md mx-auto my-4">
+        <div className="p-8 rounded-3xl bg-[var(--store-card)] border border-[var(--store-border)] text-center space-y-3 max-w-md mx-auto my-4 shadow-sm">
           <StarIcon className="w-10 h-10 text-amber-400 mx-auto fill-amber-400/20" />
-          <h3 className="font-bold text-white text-base">
+          <h3 className="font-bold text-[var(--store-text)] text-base">
             {lang === 'ar' ? 'كن أول من يشاركنا تجربته!' : 'Be the first to review!'}
           </h3>
-          <p className="text-xs text-slate-400 leading-relaxed">
+          <p className="text-xs text-[var(--store-text-muted)] leading-relaxed">
             {lang === 'ar' ? 'رأيك يهمنا ويساعد الآخرين. شاركنا تقييمك وسنكون سعداء بنشره في متجرنا بعد المراجعة.' : 'Share your feedback with us.'}
           </p>
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="px-5 py-2.5 rounded-xl bg-emerald-500 text-black font-bold text-xs hover:bg-emerald-400 transition-all shadow-md active:scale-95 cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs hover:bg-emerald-400 transition-all shadow-md active:scale-95 cursor-pointer"
           >
             {lang === 'ar' ? 'أضف تقييمك الآن ⭐' : 'Write a Review ⭐'}
           </button>
         </div>
       ) : (
-        <>
-          <style>{
-            `
-            @keyframes scrollReviews {
-              0% { transform: translateX(0); }
-              100% { transform: translateX(calc(100% / 3)); }
-            }
-            .animate-scroll-reviews {
-              animation: scrollReviews 30s linear infinite;
-            }
-            .animate-scroll-reviews:hover {
-              animation-play-state: paused;
-            }
-            `
-          }</style>
-          <div className="relative overflow-hidden pb-4 group">
-            <div 
-              className="flex gap-4 sm:gap-6 w-max animate-scroll-reviews"
-            >
-              {/* Triple the array to create seamless infinite scroll */}
-              {[...reviews, ...reviews, ...reviews].map((review, i) => {
-                const customerFallback = lang === 'ar' ? 'مستخدم' : lang === 'fr' ? 'Client' : 'Customer';
-                const authorName = review.userName || review.customerName || customerFallback;
-                return (
-                  <div key={`${review.id}-${i}`} className="w-72 sm:w-80 shrink-0 bg-[#161b22] border border-[#30363d] rounded-3xl p-6 relative flex flex-col">
-                    <Quote className="absolute top-4 left-4 w-10 h-10 text-slate-700/50" />
-                    <div className="flex flex-col items-center mb-4">
-                      <div className="w-16 h-16 rounded-full bg-slate-800 border-[3px] border-emerald-500 overflow-hidden mb-3">
-                        <img src={`https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=10b981&color=fff&size=128`} alt="avatar" className="w-full h-full object-cover" />
-                      </div>
-                      <h3 className="font-bold text-white text-lg">{authorName}</h3>
-                      <div className="flex items-center gap-1 mt-1 text-amber-400">
-                        {[1,2,3,4,5].map(star => (
-                          <StarIcon key={star} className={`w-4 h-4 ${star <= review.rating ? 'fill-current' : 'text-slate-600'}`} />
-                        ))}
-                      </div>
-                    </div>
-                    <p className="text-slate-300 text-center text-sm leading-relaxed font-medium">"{review.comment}"</p>
+        <div className="relative overflow-hidden pt-8 pb-4 group">
+          <div className="flex gap-4 sm:gap-6 w-max animate-scroll-reviews">
+            {/* Triple the array to create seamless infinite scroll */}
+            {[...reviews, ...reviews, ...reviews].map((review, i) => {
+              const customerFallback = lang === 'ar' ? 'عميل موثق' : lang === 'fr' ? 'Client vérifié' : 'Verified Customer';
+              const authorName = review.userName || review.customerName || customerFallback;
+              const matchedProd = products.find((p) => p.id === review.productId);
+              const prodImg = (matchedProd?.imageUrl || matchedProd?.image || '').replace(/^"+|"+$/g, '').trim();
+              const prodLabel = matchedProd
+                ? getLocalizedProductField(matchedProd, 'name', lang)
+                : (review.productName || (lang === 'ar' ? 'منتج رقمي' : 'Digital Product'));
+              const accent = ACCENTS[i % ACCENTS.length];
+              return (
+                <div
+                  key={`${review.id}-${i}`}
+                  className={`w-72 sm:w-80 shrink-0 bg-[var(--store-card)] bg-gradient-to-b ${accent.glow} to-transparent border border-[var(--store-border)] rounded-2xl pt-9 pb-5 px-5 relative flex flex-col justify-between min-h-[215px] shadow-sm`}
+                >
+                  {/* Floating Product Logo / Avatar */}
+                  <div className={`absolute -top-6 left-1/2 -translate-x-1/2 w-12 h-12 rounded-full bg-[var(--store-bg)] border-2 overflow-hidden flex items-center justify-center ${accent.ring}`}>
+                    {prodImg ? (
+                      <img src={prodImg} alt={prodLabel} className="w-full h-full object-cover" />
+                    ) : (
+                      <img
+                        src={`https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=10b981&color=fff&size=128`}
+                        alt={authorName}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
                   </div>
-                );
-              })}
-            </div>
+
+                  {/* Stars */}
+                  <div className={`flex items-center justify-center gap-1 mb-3 ${accent.star}`}>
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <StarIcon
+                        key={star}
+                        className={`w-3.5 h-3.5 ${star <= review.rating ? 'fill-current' : 'text-[var(--store-border)]'}`}
+                      />
+                    ))}
+                  </div>
+
+                  {/* Quote */}
+                  <p className="text-[var(--store-text)] text-center text-xs sm:text-sm leading-relaxed font-medium line-clamp-4 my-auto">
+                    &quot;{review.comment}&quot;
+                  </p>
+
+                  {/* Footer: Author + Product + Verified Check */}
+                  <div className="pt-4 mt-3 border-t border-[var(--store-border)]/50 text-center space-y-0.5">
+                    <h3 className="font-bold text-[var(--store-text)] text-xs sm:text-sm truncate">
+                      {authorName}
+                    </h3>
+                    <div className="flex items-center justify-center gap-1 text-[11px] text-[var(--store-text-muted)]">
+                      <span className="truncate max-w-[190px]">{prodLabel}</span>
+                      <Check className={`w-3.5 h-3.5 shrink-0 ${accent.star}`} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </>
+        </div>
       )}
 
       {/* Add Review Modal */}
@@ -1154,7 +1178,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
         })()}
 
       </section>
-      <ReviewsCarousel />
+      <ReviewsCarousel products={products} />
 
     {/* Toast: Login required to add to cart */}
     {showLoginToast && (
