@@ -1337,6 +1337,87 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 <span>{t('product.telegramContact')}</span>
               </a>
             )}
+
+            {/* Accepted Payment Methods Strip */}
+            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
+              {[
+                { label: lang === 'ar' ? 'البطاقة الذهبية' : 'Edahabia', cls: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25' },
+                { label: 'CIB', cls: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25' },
+                { label: 'OneClick', cls: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/25' },
+                { label: 'Binance Pay', cls: 'bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-500/25' },
+                { label: 'RedotPay', cls: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25' },
+              ].map((pm) => (
+                <span
+                  key={pm.label}
+                  className={`text-[10px] sm:text-[11px] font-black px-2.5 py-1 rounded-lg border ${pm.cls}`}
+                >
+                  {pm.label}
+                </span>
+              ))}
+            </div>
+
+            {/* 3-Step Order Delivery Roadmap ("كيف يوصلك طلبك؟") */}
+            <div className="bg-[var(--store-bg)] border border-[var(--store-border)] rounded-2xl p-3.5 sm:p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-[var(--store-text)]">
+                  {lang === 'ar' ? 'كيف يصلك طلبك؟' : lang === 'fr' ? 'Comment recevoir votre commande ?' : 'How your order arrives'}
+                </span>
+                <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                  {lang === 'ar' ? 'عادةً في دقائق' : lang === 'fr' ? 'En quelques minutes' : 'Usually in minutes'}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                {[
+                  {
+                    step: '1',
+                    title: lang === 'ar' ? 'ادفع بأمان' : lang === 'fr' ? 'Payez en sécurité' : 'Pay securely',
+                  },
+                  {
+                    step: '2',
+                    title: lang === 'ar' ? 'تأكيد ومعالجة' : lang === 'fr' ? 'Traitement rapide' : 'Fast processing',
+                  },
+                  {
+                    step: '3',
+                    title: lang === 'ar' ? 'استلم في الإيميل وحسابك' : lang === 'fr' ? 'Reçu par e-mail' : 'Email & Account',
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.step}
+                    className="bg-[var(--store-card)] border border-[var(--store-border)] rounded-xl p-2.5 flex flex-col items-center gap-1.5"
+                  >
+                    <span className="w-5 h-5 rounded-full bg-emerald-500 text-slate-950 text-[11px] font-black flex items-center justify-center">
+                      {item.step}
+                    </span>
+                    <span className="text-[10px] sm:text-[11px] font-bold text-[var(--store-text)] leading-tight">
+                      {item.title}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Pre-purchase Question Banner */}
+            <a
+              href={product.telegramLink ? (product.telegramLink.startsWith('http') ? product.telegramLink : `https://${product.telegramLink}`) : 'https://t.me/Loktech'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-emerald-500/[0.08] border border-emerald-500/25 hover:border-emerald-500/50 transition-colors"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                  <Send className="w-4 h-4 -rotate-45" />
+                </span>
+                <div>
+                  <p className="text-xs font-black text-[var(--store-text)]">
+                    {lang === 'ar' ? 'اسأل قبل الشراء' : lang === 'fr' ? 'Question avant achat ?' : 'Questions before buying?'}
+                  </p>
+                  <p className="text-[11px] text-[var(--store-text-muted)]">
+                    {lang === 'ar' ? 'تواصل معنا مباشرة على تلغرام للرد السريع' : 'Message us on Telegram for quick support'}
+                  </p>
+                </div>
+              </div>
+              <ChevronLeft className={`w-4 h-4 text-emerald-500 shrink-0 ${lang !== 'ar' ? 'rotate-180' : ''}`} />
+            </a>
           </div>
         </div>
 
@@ -1732,6 +1813,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                           {rp.originalPrice.toLocaleString('en-US')}
                         </span>
                       )}
+                    </div>
+                    <div className="pt-1">
+                      <span className="block w-full py-1.5 rounded-xl bg-emerald-500/10 group-hover:bg-emerald-500 text-emerald-600 dark:text-emerald-400 group-hover:text-slate-950 font-black text-[11px] text-center transition-colors border border-emerald-500/25">
+                        {rp.status === 'out_of_stock'
+                          ? t('product.outOfStock')
+                          : (lang === 'ar' ? 'عرض الباقة' : lang === 'fr' ? 'Voir l’offre' : 'View Offer')}
+                      </span>
                     </div>
                   </div>
                 </Link>
