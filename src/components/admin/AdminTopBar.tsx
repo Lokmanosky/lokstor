@@ -29,7 +29,7 @@ export default function AdminTopBar({ sidebarOpen, setSidebarOpen, isLoginPage }
 
 
   useEffect(() => {
-    const saved = (localStorage.getItem('adminTheme') || localStorage.getItem('store-theme') || 'light') as 'light' | 'dark';
+    const saved = (localStorage.getItem('store-theme') || localStorage.getItem('adminTheme') || 'light') as 'light' | 'dark';
     setTheme(saved);
     document.documentElement.setAttribute('data-theme', saved);
     document.body.setAttribute('data-theme', saved);

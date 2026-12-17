@@ -126,8 +126,30 @@ export function MobileBottomNav() {
               )}
             </form>
 
-            {/* Instant Search Suggestions */}
-            {searchQuery.trim() && (
+            {/* Trending Quick Search Tags */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              <span className="text-[11px] font-black text-emerald-500 shrink-0 flex items-center gap-1 ml-1">
+                <span>📈</span>
+                <span>{lang === 'ar' ? 'شائع:' : 'Tendances:'}</span>
+              </span>
+              {['Gemini', 'Claude', 'ChatGPT', 'Canva', 'CapCut', 'PUBG', 'Netflix'].map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setSearchQuery(tag)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 transition-colors ${
+                    searchQuery.toLowerCase() === tag.toLowerCase()
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                      : 'bg-[var(--store-bg)] text-[var(--store-text)] border-[var(--store-border)]'
+                  }`}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+
+            {/* Instant Search Suggestions or Featured Best Sellers (Gemini, Claude, ChatGPT) */}
+            {searchQuery.trim() ? (
               <div className="overflow-y-auto max-h-60 space-y-2 py-1">
                 {matchingProducts.length > 0 ? (
                   matchingProducts.map((p) => (
@@ -135,23 +157,31 @@ export function MobileBottomNav() {
                       key={p.id}
                       href={`/product/${p.id}`}
                       onClick={() => setSearchModalOpen(false)}
-                      className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--store-bg)] border border-[var(--store-border)] hover:border-emerald-500/40 transition-all"
+                      className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--store-bg)] border border-[var(--store-border)] hover:border-emerald-500/40 transition-all"
                     >
-                      {p.imageUrl ? (
-                        <img
-                          src={p.imageUrl}
-                          alt={p.name}
-                          className="w-10 h-10 rounded-lg object-cover bg-slate-100 dark:bg-slate-800"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold text-xs">
-                          {p.name?.[0] || 'P'}
+                      <div className="flex items-center gap-3 min-w-0">
+                        {p.imageUrl ? (
+                          <img
+                            src={p.imageUrl}
+                            alt={p.name}
+                            className="w-10 h-10 rounded-lg object-contain bg-[var(--store-card)] border border-[var(--store-border)] p-0.5 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold text-xs shrink-0">
+                            {p.name?.[0] || 'P'}
+                          </div>
+                        )}
+                        <div className="min-w-0 text-right">
+                          <p className="text-xs font-bold text-[var(--store-text)] truncate">{p.name}</p>
+                          <p className="text-[10px] text-[var(--store-text-muted)] flex items-center gap-1 mt-0.5">
+                            <span className={`w-1.5 h-1.5 rounded-full ${p.status === 'out_of_stock' ? 'bg-rose-500' : 'bg-emerald-500'}`} />
+                            <span>{p.status === 'out_of_stock' ? t('store.outOfStock') : (lang === 'ar' ? 'متوفر للتفعيل' : 'Available')}</span>
+                          </p>
                         </div>
-                      )}
-                      <div className="flex-1 min-w-0 text-right">
-                        <p className="text-xs font-bold text-[var(--store-text)] truncate">{p.name}</p>
-                        <p className="text-[11px] text-emerald-500 font-extrabold">{p.price} د.ج</p>
                       </div>
+                      <span className="text-[11px] font-black px-2 py-1 rounded-lg bg-[var(--store-card)] border border-[var(--store-border)] text-[var(--store-text)] shrink-0 tabular-nums">
+                        {p.price} د.ج
+                      </span>
                     </Link>
                   ))
                 ) : (
@@ -159,6 +189,50 @@ export function MobileBottomNav() {
                     {lang === 'ar' ? 'لا توجد نتائج مطابقة لبحثك' : 'Aucun résultat trouvé'}
                   </p>
                 )}
+              </div>
+            ) : (
+              <div className="overflow-y-auto max-h-60 space-y-2 py-1">
+                <p className="text-[11px] font-black text-[var(--store-text-muted)] px-1">
+                  ✨ {lang === 'ar' ? 'الأكثر مبيعاً والاشتراكات المقترحة' : 'Meilleures ventes'}
+                </p>
+                {(() => {
+                  const published = productsList.filter((p) => p.status !== 'draft' && p.status !== 'hidden');
+                  const priorityRegex = /gemini|claude|chatgpt/i;
+                  const priority = published.filter((p) => priorityRegex.test(p.name || ''));
+                  const rest = published.filter((p) => !priorityRegex.test(p.name || '') && p.status !== 'out_of_stock');
+                  return [...priority, ...rest].slice(0, 5).map((p) => (
+                    <Link
+                      key={p.id}
+                      href={`/product/${p.id}`}
+                      onClick={() => setSearchModalOpen(false)}
+                      className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--store-bg)] border border-[var(--store-border)] hover:border-emerald-500/40 transition-all"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {p.imageUrl ? (
+                          <img
+                            src={p.imageUrl}
+                            alt={p.name}
+                            className="w-10 h-10 rounded-lg object-contain bg-[var(--store-card)] border border-[var(--store-border)] p-0.5 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold text-xs shrink-0">
+                            {p.name?.[0] || 'P'}
+                          </div>
+                        )}
+                        <div className="min-w-0 text-right">
+                          <p className="text-xs font-bold text-[var(--store-text)] truncate">{p.name}</p>
+                          <p className="text-[10px] text-[var(--store-text-muted)] flex items-center gap-1 mt-0.5">
+                            <span className={`w-1.5 h-1.5 rounded-full ${p.status === 'out_of_stock' ? 'bg-rose-500' : 'bg-emerald-500'}`} />
+                            <span>{p.status === 'out_of_stock' ? t('store.outOfStock') : (lang === 'ar' ? 'متوفر للتفعيل' : 'Available')}</span>
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-black px-2 py-1 rounded-lg bg-[var(--store-card)] border border-[var(--store-border)] text-[var(--store-text)] shrink-0 tabular-nums">
+                        {p.price} د.ج
+                      </span>
+                    </Link>
+                  ));
+                })()}
               </div>
             )}
 

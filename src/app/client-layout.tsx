@@ -179,15 +179,25 @@ function NavBar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [productsList, setProductsList] = useState<any[]>([]);
+  const [storeCats, setStoreCats] = useState<{ id: string; name: string; slug: string; sortOrder?: number }[]>([]);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'products'), (snap) => {
+    const unsubProds = onSnapshot(collection(db, 'products'), (snap) => {
       const list: any[] = [];
       snap.forEach(d => list.push({ id: d.id, ...d.data() }));
       setProductsList(list);
     });
-    return () => unsub();
+    const unsubCats = onSnapshot(collection(db, 'storeCategories'), (snap) => {
+      const list: any[] = [];
+      snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+      list.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+      setStoreCats(list);
+    });
+    return () => {
+      unsubProds();
+      unsubCats();
+    };
   }, []);
 
   useEffect(() => {
@@ -225,6 +235,16 @@ function NavBar() {
         return (p.name || '').toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q) || (p.type || '').toLowerCase().includes(q);
       }).slice(0, 6)
     : [];
+
+  const TRENDING_SEARCH_TAGS = ['Gemini', 'Claude', 'ChatGPT', 'Canva', 'CapCut', 'PUBG', 'Netflix'];
+
+  const featuredSearchProducts = (() => {
+    const published = productsList.filter((p) => p.status !== 'draft' && p.status !== 'hidden');
+    const priorityRegex = /gemini|claude|chatgpt/i;
+    const priority = published.filter((p) => priorityRegex.test(p.name || ''));
+    const rest = published.filter((p) => !priorityRegex.test(p.name || '') && p.status !== 'out_of_stock');
+    return [...priority, ...rest].slice(0, 6);
+  })();
 
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
@@ -307,6 +327,7 @@ function NavBar() {
     document.documentElement.classList.toggle('dark', nextTheme === 'dark');
     try {
       localStorage.setItem('store-theme', nextTheme);
+      localStorage.setItem('adminTheme', nextTheme);
     } catch {}
   };
 
@@ -410,7 +431,7 @@ function NavBar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
         
         {/* Right (Menu Toggle & Logo & Links) */}
-        <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-shrink">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
           {/* Mobile Menu Toggle Button (تم نقله إلى شريط التنقل السفلي في الجوال) */}
           <button 
             onClick={() => setMobileMenuOpen(true)}
@@ -421,7 +442,7 @@ function NavBar() {
             <Menu className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--store-text)]" />
           </button>
 
-          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group min-w-0">
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group flex-shrink-0">
             <img 
               src={s.logoImageUrl || '/logo-round.png'} 
               alt={s.storeName || 'logo'} 
@@ -432,12 +453,33 @@ function NavBar() {
             </span>
           </Link>
           
-          {/* Menu Links with Category Filter */}
-          <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-[var(--store-text-muted)]">
-            <Link href="/?tab=all" onClick={() => handleNavCategory('all')} className="hover:text-neutral-100 transition-colors">{t('nav.all')}</Link>
-            <Link href="/?tab=digital" onClick={() => handleNavCategory('digital')} className="hover:text-neutral-100 transition-colors">{t('nav.digital')}</Link>
-            <Link href="/?tab=subscription" onClick={() => handleNavCategory('subscription')} className="hover:text-neutral-100 transition-colors">{t('nav.subs')}</Link>
-            <Link href="/?tab=games" onClick={() => handleNavCategory('games')} className="hover:text-neutral-100 transition-colors">{t('nav.games')}</Link>
+          {/* Menu Links with Category Filter (synced dynamically with storeCategories, text only) */}
+          <nav className="hidden md:flex items-center gap-3.5 lg:gap-4 text-sm font-medium text-[var(--store-text-muted)] min-w-0 flex-1 overflow-x-auto no-scrollbar py-1">
+            <Link href="/?tab=all" onClick={() => handleNavCategory('all')} className="hover:text-[var(--store-text)] transition-colors whitespace-nowrap">
+              {t('nav.all')}
+            </Link>
+            {storeCats.length > 0 ? (
+              storeCats.map((cat) => {
+                const tabKey = (cat.slug || cat.name || '').trim();
+                const cleanName = (cat.name || '').replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+/u, '').trim() || cat.name;
+                return (
+                  <Link
+                    key={cat.id}
+                    href={`/?tab=${encodeURIComponent(tabKey)}`}
+                    onClick={() => handleNavCategory(tabKey)}
+                    className="hover:text-[var(--store-text)] transition-colors whitespace-nowrap"
+                  >
+                    {cleanName}
+                  </Link>
+                );
+              })
+            ) : (
+              <>
+                <Link href="/?tab=digital" onClick={() => handleNavCategory('digital')} className="hover:text-[var(--store-text)] transition-colors whitespace-nowrap">{t('nav.digital')}</Link>
+                <Link href="/?tab=subscription" onClick={() => handleNavCategory('subscription')} className="hover:text-[var(--store-text)] transition-colors whitespace-nowrap">{t('nav.subs')}</Link>
+                <Link href="/?tab=games" onClick={() => handleNavCategory('games')} className="hover:text-[var(--store-text)] transition-colors whitespace-nowrap">{t('nav.games').replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+/u, '').trim()}</Link>
+              </>
+            )}
             {s.heroPhrases?.promoBannerEnabled !== false && (
               <Link
                 href={s.heroPhrases?.promoBannerHref || '/redotpay-promo-code'}
@@ -450,74 +492,169 @@ function NavBar() {
           </nav>
         </div>
 
-        {/* Middle (Search Bar) */}
-        <div className="flex-1 max-w-md hidden md:block relative">
-          <form onSubmit={handleSearch} className="relative group">
-            <input 
-              type="text" 
-              value={searchQuery} 
-              onChange={(e) => handleSearchChange(e.target.value)} 
-              onFocus={() => setIsSearchFocused(true)}
-              placeholder={t("nav.search")} 
-              className="w-full bg-transparent border border-[var(--store-border)] text-sm text-[var(--store-text)] rounded-xl px-4 py-2 pl-9 pr-9 focus:outline-none focus:border-emerald-500 transition-colors placeholder:text-[var(--store-text-muted)] shadow-2xs"
-            />
-            <Search className="w-4 h-4 text-[var(--store-text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            {searchQuery && (
-              <button 
-                type="button" 
-                onClick={() => handleSearchChange('')}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--store-text-muted)] hover:text-[var(--store-text)] p-0.5"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </form>
+        {/* Search Icon Trigger (opens search bar below header) */}
+        <div className="flex-shrink-0 hidden md:block relative">
+          <button
+            type="button"
+            onClick={() => setIsSearchFocused((v) => !v)}
+            aria-label={t('nav.search')}
+            title={t('nav.search')}
+            className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl border transition-all cursor-pointer shadow-2xs active:scale-95 ${
+              isSearchFocused
+                ? 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
+                : 'border-[var(--store-border)] text-[var(--store-text-muted)] hover:text-emerald-500 hover:border-emerald-500/50 hover:bg-[var(--store-card)]'
+            }`}
+          >
+            <Search className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
 
-          {/* Live Search Instant Dropdown */}
-          {isSearchFocused && searchQuery.trim().length > 0 && (
+          {/* Search Panel below top bar */}
+          {isSearchFocused && (
             <>
-              <div className="fixed inset-0 z-40" onClick={() => setIsSearchFocused(false)} />
-              <div className="absolute top-12 left-0 right-0 bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl shadow-2xl overflow-hidden z-50 p-2 space-y-1">
-                <div className="px-3 py-1.5 text-[11px] font-bold text-[var(--store-text-muted)] border-b border-[var(--store-border)] flex justify-between">
-                  <span>{t('nav.matchingProducts')}</span>
-                  <span>{matchingProducts.length} {t('nav.results')}</span>
-                </div>
-                {matchingProducts.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[var(--store-text-muted)]">
-                    {t('nav.noResults')} "{searchQuery}"
+              <div className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[1px]" onClick={() => setIsSearchFocused(false)} />
+              <div className="fixed top-[72px] left-1/2 -translate-x-1/2 w-[92vw] max-w-2xl bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl shadow-2xl overflow-hidden z-50 p-4 space-y-3 max-h-[75vh] overflow-y-auto">
+                {/* Search Input inside opened bar */}
+                <form onSubmit={handleSearch} className="relative flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={searchQuery}
+                      onChange={(e) => handleSearchChange(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setIsSearchFocused(false);
+                      }}
+                      placeholder={t('nav.search')}
+                      className="w-full bg-[var(--store-bg)] border border-[var(--store-border)] text-sm text-[var(--store-text)] rounded-xl px-4 py-2.5 pl-9 pr-10 focus:outline-none focus:border-emerald-500 transition-colors placeholder:text-[var(--store-text-muted)]"
+                    />
+                    <Search className="w-4 h-4 text-emerald-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => handleSearchChange('')}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--store-text-muted)] hover:text-[var(--store-text)] p-0.5 cursor-pointer"
+                        title={lang === 'ar' ? 'مسح' : 'Clear'}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
-                ) : (
-                  matchingProducts.map(p => (
-                    <Link
-                      key={p.id}
-                      href={`/product/${p.id}`}
-                      onClick={() => setIsSearchFocused(false)}
-                      className="flex items-center gap-3 p-2 rounded-xl hover:bg-[var(--store-hover)] transition-colors group"
-                    >
-                      <img 
-                        src={(p.imageUrl || p.image || '').replace(/^"+|"+$/g, '')} 
-                        alt={p.name} 
-                        className="w-10 h-10 rounded-lg object-cover border border-[var(--store-border)] flex-shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs font-bold text-[var(--store-text)] truncate group-hover:text-emerald-500 transition-colors">
-                          {p.name}
-                        </div>
-                        <div className="text-[11px] text-[var(--store-primary)] font-bold">
-                          {formatCurrency(p.price)}
-                        </div>
-                      </div>
-                    </Link>
-                  ))
-                )}
-                {matchingProducts.length > 0 && (
                   <button
                     type="button"
-                    onClick={(e) => handleSearch(e)}
-                    className="w-full text-center py-2 text-xs font-bold text-emerald-500 hover:bg-emerald-500/10 rounded-lg transition-colors border-t border-[var(--store-border)] mt-1"
+                    onClick={() => setIsSearchFocused(false)}
+                    className="w-10 h-10 flex items-center justify-center rounded-xl border border-[var(--store-border)] text-[var(--store-text-muted)] hover:text-[var(--store-text)] hover:bg-[var(--store-hover)] transition-colors shrink-0 cursor-pointer"
+                    aria-label="Close search"
                   >
-                    {t('nav.viewAllResults')}
+                    <X className="w-4 h-4" />
                   </button>
+                </form>
+                {/* Trending Tags */}
+                <div className="flex items-center gap-1.5 flex-wrap pb-2 border-b border-[var(--store-border)]">
+                  <span className="text-[11px] font-black text-emerald-500 flex items-center gap-1 ml-1">
+                    <span>📈</span>
+                    <span>{lang === 'ar' ? 'شائع:' : lang === 'fr' ? 'Tendances :' : 'Trending:'}</span>
+                  </span>
+                  {TRENDING_SEARCH_TAGS.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => handleSearchChange(tag)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                        searchQuery.toLowerCase() === tag.toLowerCase()
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                          : 'bg-[var(--store-bg)] text-[var(--store-text)] border-[var(--store-border)] hover:border-emerald-500/60'
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+
+                {searchQuery.trim().length > 0 ? (
+                  <>
+                    <div className="px-1 py-1 text-[11px] font-bold text-[var(--store-text-muted)] flex justify-between">
+                      <span>{t('nav.matchingProducts')}</span>
+                      <span>{matchingProducts.length} {t('nav.results')}</span>
+                    </div>
+                    {matchingProducts.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-[var(--store-text-muted)]">
+                        {t('nav.noResults')} &quot;{searchQuery}&quot;
+                      </div>
+                    ) : (
+                      matchingProducts.map(p => (
+                        <Link
+                          key={p.id}
+                          href={`/product/${p.id}`}
+                          onClick={() => setIsSearchFocused(false)}
+                          className="flex items-center justify-between gap-3 p-2 rounded-xl bg-[var(--store-bg)]/60 border border-transparent hover:border-emerald-500/40 hover:bg-[var(--store-hover)] transition-all group"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={(p.imageUrl || p.image || '').replace(/^"+|"+$/g, '')}
+                              alt={p.name}
+                              className="w-10 h-10 rounded-xl object-contain bg-[var(--store-bg)] border border-[var(--store-border)] shrink-0 p-0.5"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[var(--store-text)] truncate group-hover:text-emerald-500 transition-colors">
+                                {p.name}
+                              </div>
+                              <div className="text-[10px] font-semibold flex items-center gap-1 mt-0.5 text-[var(--store-text-muted)]">
+                                <span className={`w-1.5 h-1.5 rounded-full ${p.status === 'out_of_stock' ? 'bg-rose-500' : 'bg-emerald-500'}`} />
+                                <span>{p.status === 'out_of_stock' ? t('store.outOfStock') : (lang === 'ar' ? 'متوفر للتفعيل' : 'Available')}</span>
+                              </div>
+                            </div>
+                          </div>
+                          <span className="text-[11px] font-black px-2.5 py-1 rounded-lg bg-[var(--store-card)] border border-[var(--store-border)] text-[var(--store-text)] shrink-0 tabular-nums">
+                            {formatCurrency(p.price)}
+                          </span>
+                        </Link>
+                      ))
+                    )}
+                    {matchingProducts.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleSearch(e)}
+                        className="w-full text-center py-2 text-xs font-bold text-emerald-500 hover:bg-emerald-500/10 rounded-lg transition-colors border-t border-[var(--store-border)] mt-1 cursor-pointer"
+                      >
+                        {t('nav.viewAllResults')}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="px-1 py-0.5 text-[11px] font-black text-[var(--store-text-muted)] flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>{lang === 'ar' ? 'الأكثر مبيعاً والاشتراكات المقترحة' : lang === 'fr' ? 'Meilleures ventes & suggestions' : 'Best sellers & suggestions'}</span>
+                    </div>
+                    {featuredSearchProducts.map((p) => (
+                      <Link
+                        key={p.id}
+                        href={`/product/${p.id}`}
+                        onClick={() => setIsSearchFocused(false)}
+                        className="flex items-center justify-between gap-3 p-2 rounded-xl bg-[var(--store-bg)]/60 border border-transparent hover:border-emerald-500/40 hover:bg-[var(--store-hover)] transition-all group"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={(p.imageUrl || p.image || '').replace(/^"+|"+$/g, '')}
+                            alt={p.name}
+                            className="w-10 h-10 rounded-xl object-contain bg-[var(--store-bg)] border border-[var(--store-border)] shrink-0 p-0.5"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-[var(--store-text)] truncate group-hover:text-emerald-500 transition-colors">
+                              {p.name}
+                            </div>
+                            <div className="text-[10px] font-semibold flex items-center gap-1 mt-0.5 text-[var(--store-text-muted)]">
+                              <span className={`w-1.5 h-1.5 rounded-full ${p.status === 'out_of_stock' ? 'bg-rose-500' : 'bg-emerald-500'}`} />
+                              <span>{p.status === 'out_of_stock' ? t('store.outOfStock') : (lang === 'ar' ? 'متوفر للتفعيل' : 'Available')}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-[11px] font-black px-2.5 py-1 rounded-lg bg-[var(--store-card)] border border-[var(--store-border)] text-[var(--store-text)] shrink-0 tabular-nums">
+                          {formatCurrency(p.price)}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
                 )}
               </div>
             </>
@@ -760,41 +897,64 @@ function NavBar() {
                   <span className="text-xs text-[var(--store-text-muted)] opacity-60">←</span>
                 </Link>
 
-                <Link 
-                  href="/?tab=digital" 
-                  onClick={() => handleNavCategory('digital')}
-                  className="flex items-center justify-between px-4 py-3 rounded-xl bg-[var(--store-card)] border border-[var(--store-border)] hover:border-emerald-500/50 hover:bg-emerald-500/5 text-sm sm:text-base font-bold text-[var(--store-text)] transition-all active:scale-[0.98] cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
-                    <span>{t('nav.digital')}</span>
-                  </div>
-                  <span className="text-xs text-[var(--store-text-muted)] opacity-60">←</span>
-                </Link>
+                {storeCats.length > 0 ? (
+                  storeCats.map((cat) => {
+                    const tabKey = (cat.slug || cat.name || '').trim();
+                    const cleanName = (cat.name || '').replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+/u, '').trim() || cat.name;
+                    return (
+                      <Link
+                        key={cat.id}
+                        href={`/?tab=${encodeURIComponent(tabKey)}`}
+                        onClick={() => handleNavCategory(tabKey)}
+                        className="flex items-center justify-between px-4 py-3 rounded-xl bg-[var(--store-card)] border border-[var(--store-border)] hover:border-emerald-500/50 hover:bg-emerald-500/5 text-sm sm:text-base font-bold text-[var(--store-text)] transition-all active:scale-[0.98] cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/70"></span>
+                          <span>{cleanName}</span>
+                        </div>
+                        <span className="text-xs text-[var(--store-text-muted)] opacity-60">←</span>
+                      </Link>
+                    );
+                  })
+                ) : (
+                  <>
+                    <Link 
+                      href="/?tab=digital" 
+                      onClick={() => handleNavCategory('digital')}
+                      className="flex items-center justify-between px-4 py-3 rounded-xl bg-[var(--store-card)] border border-[var(--store-border)] hover:border-emerald-500/50 hover:bg-emerald-500/5 text-sm sm:text-base font-bold text-[var(--store-text)] transition-all active:scale-[0.98] cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+                        <span>{t('nav.digital')}</span>
+                      </div>
+                      <span className="text-xs text-[var(--store-text-muted)] opacity-60">←</span>
+                    </Link>
 
-                <Link 
-                  href="/?tab=subscription" 
-                  onClick={() => handleNavCategory('subscription')}
-                  className="flex items-center justify-between px-4 py-3 rounded-xl bg-[var(--store-card)] border border-[var(--store-border)] hover:border-emerald-500/50 hover:bg-emerald-500/5 text-sm sm:text-base font-bold text-[var(--store-text)] transition-all active:scale-[0.98] cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
-                    <span>{t('nav.subs')}</span>
-                  </div>
-                  <span className="text-xs text-[var(--store-text-muted)] opacity-60">←</span>
-                </Link>
+                    <Link 
+                      href="/?tab=subscription" 
+                      onClick={() => handleNavCategory('subscription')}
+                      className="flex items-center justify-between px-4 py-3 rounded-xl bg-[var(--store-card)] border border-[var(--store-border)] hover:border-emerald-500/50 hover:bg-emerald-500/5 text-sm sm:text-base font-bold text-[var(--store-text)] transition-all active:scale-[0.98] cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
+                        <span>{t('nav.subs')}</span>
+                      </div>
+                      <span className="text-xs text-[var(--store-text-muted)] opacity-60">←</span>
+                    </Link>
 
-                <Link 
-                  href="/?tab=games" 
-                  onClick={() => handleNavCategory('games')}
-                  className="flex items-center justify-between px-4 py-3 rounded-xl bg-[var(--store-card)] border border-[var(--store-border)] hover:border-emerald-500/50 hover:bg-emerald-500/5 text-sm sm:text-base font-bold text-[var(--store-text)] transition-all active:scale-[0.98] cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                    <span>{t('nav.games')}</span>
-                  </div>
-                  <span className="text-xs text-[var(--store-text-muted)] opacity-60">←</span>
-                </Link>
+                    <Link 
+                      href="/?tab=games" 
+                      onClick={() => handleNavCategory('games')}
+                      className="flex items-center justify-between px-4 py-3 rounded-xl bg-[var(--store-card)] border border-[var(--store-border)] hover:border-emerald-500/50 hover:bg-emerald-500/5 text-sm sm:text-base font-bold text-[var(--store-text)] transition-all active:scale-[0.98] cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                        <span>{t('nav.games').replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+/u, '').trim()}</span>
+                      </div>
+                      <span className="text-xs text-[var(--store-text-muted)] opacity-60">←</span>
+                    </Link>
+                  </>
+                )}
 
                 {s.heroPhrases?.promoBannerEnabled !== false && (
                   <Link

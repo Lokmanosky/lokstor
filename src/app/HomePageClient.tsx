@@ -9,6 +9,7 @@ import { useTranslation } from '@/lib/i18n-context';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
 import { useStoreSettings, DEFAULT_HERO_PHRASES } from '@/lib/store-settings';
+import { CategoryIcon } from '@/components/CategoryIcon';
 
 import { Suspense } from 'react';
 import { TopTicker } from './client-layout';
@@ -874,7 +875,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                       : 'bg-white dark:bg-[#131417] text-slate-700 dark:text-slate-300 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 font-medium hover:text-[var(--store-text)]'
                   }`}
                 >
-                  {cat.emoji && <span className="text-base leading-none shrink-0">{cat.emoji}</span>}
+                  {cat.emoji && <CategoryIcon value={cat.emoji} sizeClass="w-4 h-4" />}
                   <span>{localizeCategory(cat.name)}</span>
                 </button>
               );
@@ -981,7 +982,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                     : typeof product.stock === 'number' && product.stock <= 0))
             );
             return (
-              <div key={product.id} className={`group store-card rounded-2xl overflow-hidden flex flex-col h-full border border-[var(--store-border)] transition-all duration-300 ${outOfStock ? 'opacity-80 grayscale-[75%] hover:border-rose-500/40' : 'hover:border-[var(--store-primary)]/50'}`}>
+              <div key={product.id} className={`group store-card rounded-2xl overflow-hidden flex flex-col h-full border border-[var(--store-border)] transition-all duration-300 ${outOfStock ? 'hover:border-rose-500/40' : 'hover:border-[var(--store-primary)]/50'}`}>
                 <Link href={`/product/${product.id}`} className="block relative bg-[var(--store-bg)]" aria-label={product.name}>
                   <div className="aspect-square w-full relative overflow-hidden flex items-center justify-center bg-[var(--store-bg)]">
                     <img
@@ -990,11 +991,11 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                       loading="lazy"
                       width={400}
                       height={400}
-                      className={`w-full h-full object-contain transition-transform duration-300 ${outOfStock ? 'grayscale opacity-65' : 'group-hover:scale-105'}`}
+                      className={`w-full h-full object-contain transition-transform duration-300 ${outOfStock ? 'grayscale opacity-80' : 'group-hover:scale-105'}`}
                     />
                     {outOfStock && (
-                      <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] flex items-center justify-center z-10 pointer-events-none">
-                        <span className="px-3 py-1.5 rounded-xl bg-rose-600/95 text-white text-xs font-black shadow-lg border border-white/15">
+                      <div className="absolute inset-0 bg-black/25 flex items-center justify-center z-10 pointer-events-none">
+                        <span className="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-black shadow-lg border border-white/20">
                           {t('store.outOfStock')}
                         </span>
                       </div>
@@ -1006,24 +1007,24 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                     </div>
                   </div>
                 </Link>
-                <div className="p-3 sm:p-4 border-t border-[var(--store-border)]/60 flex-1 flex flex-col justify-between gap-2.5 bg-[var(--store-card)]">
+                <div className="p-2.5 sm:p-4 border-t border-[var(--store-border)]/60 flex-1 flex flex-col justify-between gap-2 sm:gap-2.5 bg-[var(--store-card)]">
                   <Link href={`/product/${product.id}`}>
-                    <h2 className="font-bold text-[var(--store-text)] text-[13px] sm:text-sm line-clamp-2 min-h-[2.25rem] sm:min-h-[2.5rem] leading-snug hover:text-[var(--store-primary)] transition-colors" title={product.name}>{product.name}</h2>
+                    <h2 className="font-bold text-[var(--store-text)] text-xs sm:text-sm line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem] leading-snug hover:text-[var(--store-primary)] transition-colors" title={product.name}>{product.name}</h2>
                   </Link>
-                  <div className="flex items-center justify-between gap-1 sm:gap-2 pt-1 mt-auto">
+                  <div className="flex items-end sm:items-center justify-between gap-1 sm:gap-2 flex-wrap pt-1 mt-auto">
                     {product.priceUnspecified ? (
-                      <span className="inline-flex items-center gap-1 font-bold text-amber-500 text-xs sm:text-sm whitespace-nowrap bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">{t('store.priceUnspecified')}</span>
+                      <span className="inline-flex items-center gap-1 font-bold text-amber-500 text-[11px] sm:text-sm whitespace-nowrap bg-amber-500/10 px-1.5 sm:px-2 py-0.5 rounded border border-amber-500/20">{t('store.priceUnspecified')}</span>
                     ) : (
-                      <div className="flex flex-col gap-0.5">
-                        <span className="font-bold text-[var(--store-primary)] text-base sm:text-lg leading-none whitespace-nowrap">
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <span className="font-bold text-[var(--store-primary)] dark:text-white text-sm sm:text-lg leading-none whitespace-nowrap">
                           {formatCurrency(product.price)}
                         </span>
                         {product.originalPrice && product.originalPrice > product.price && (
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[11px] font-medium text-[var(--store-text-muted)] line-through decoration-red-500/50">
+                          <div className="flex items-center gap-1">
+                            <span className="text-[10px] sm:text-[11px] font-medium text-[var(--store-text-muted)] line-through decoration-red-500/50">
                               {product.originalPrice}
                             </span>
-                            <span className="text-[9px] font-bold text-red-500 bg-red-500/10 px-1 py-0.5 rounded">
+                            <span className="text-[8px] sm:text-[9px] font-bold text-red-500 bg-red-500/10 px-1 py-0.5 rounded">
                               <span className="hidden sm:inline">{t('store.save')} </span>{Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}%
                             </span>
                           </div>
@@ -1031,22 +1032,22 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                       </div>
                     )}
                     {outOfStock ? (
-                      <div className="flex items-center gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-md font-bold text-[10px] sm:text-xs bg-red-500/10 border border-red-500/30 text-red-500 cursor-not-allowed">
-                        <PackageX className="w-3.5 h-3.5" />
+                      <div className="flex items-center gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-md font-bold text-[10px] sm:text-xs bg-red-500/10 border border-red-500/30 text-red-500 cursor-not-allowed shrink-0">
+                        <PackageX className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                         <span>{t('store.outOfStock')}</span>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 shrink-0">
                         {product.hasVariants || product.priceUnspecified ? (
                           <Link href={`/product/${product.id}`}
-                            className="flex-1 flex items-center justify-center px-2 py-1.5 rounded-md font-bold text-xs bg-[var(--store-primary)] text-[var(--store-bg)] hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap"
+                            className="flex items-center justify-center px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md font-bold text-[11px] sm:text-xs bg-[var(--store-primary)] dark:bg-[#0B858C] text-white hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap"
                             title={t('store.viewProduct')}>
                             <span>{product.priceUnspecified ? t('store.topUp') : t('store.options')}</span>
                           </Link>
                         ) : (
                           <>
                             <Link href={`/checkout/${product.id}`}
-                              className="flex items-center justify-center px-2 py-1.5 rounded-md font-bold text-xs bg-[var(--store-primary)] text-[var(--store-bg)] hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap"
+                              className="flex items-center justify-center px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-md font-bold text-[11px] sm:text-xs bg-[var(--store-primary)] dark:bg-[#0B858C] text-white hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap"
                               title={t('store.directBuy')}>
                               <span>{t('store.buy')}</span>
                             </Link>
@@ -1061,7 +1062,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                               title={t('store.addToCart')}
                               aria-label={addedProductId === product.id ? t('store.addedToCart') : `${t('store.addToCart')} - ${product.name}`}
                             >
-                              {addedProductId === product.id ? <Check className="w-4 h-4 text-emerald-400" /> : <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
+                              {addedProductId === product.id ? <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" /> : <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
                             </button>
                           </>
                         )}
@@ -1078,7 +1079,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
             <section key={slug} className="space-y-2.5 sm:space-y-3">
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2 flex-1 min-w-0">
-                  {emoji && <span className="text-xl sm:text-2xl leading-none flex-shrink-0">{emoji}</span>}
+                  {emoji && <CategoryIcon value={emoji} sizeClass="w-4 h-4 sm:w-5 sm:h-5" withBadge />}
                   <h2 className="text-lg sm:text-xl font-black text-[var(--store-text)] tracking-tight">{localizeCategory(title)}</h2>
                   <span className="hidden sm:inline text-xs text-[var(--store-text-muted)] bg-[var(--store-card)] border border-[var(--store-border)] rounded-full px-2 py-0.5 font-medium flex-shrink-0">
                     {prods.length} {t('store.productsCount')}
@@ -1126,12 +1127,14 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
           if (storeCategories.length > 0) {
             const assigned = new Set<string>();
             const sections = storeCategories.map(cat => {
+              const slugLower = (cat.slug || '').trim().toLowerCase();
+              const nameLower = (cat.name || '').trim().toLowerCase();
               const catProds = products.filter(p => {
+                const pType = (p.type || '').trim().toLowerCase();
+                const pCat = (p.category || '').trim().toLowerCase();
                 const match =
-                  p.type === cat.slug ||
-                  (p.category || '').toLowerCase() === cat.name.toLowerCase() ||
-                  (p.category || '') === cat.slug ||
-                  (p.category || '').toLowerCase().includes(cat.slug.toLowerCase());
+                  (slugLower !== '' && (pType === slugLower || pCat === slugLower)) ||
+                  (nameLower !== '' && pCat === nameLower);
                 if (match) assigned.add(p.id);
                 return match;
               });

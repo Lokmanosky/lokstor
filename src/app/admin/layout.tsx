@@ -38,7 +38,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [loading, user, isLoginPage, router]);
 
   useEffect(() => {
-    const saved = localStorage.getItem('adminTheme') || localStorage.getItem('store-theme') || 'light';
+    const saved = localStorage.getItem('store-theme') || localStorage.getItem('adminTheme') || 'light';
     document.documentElement.setAttribute('data-theme', saved);
     document.body.setAttribute('data-theme', saved);
     document.documentElement.classList.toggle('dark', saved === 'dark');

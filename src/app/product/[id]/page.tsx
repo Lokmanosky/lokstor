@@ -520,12 +520,33 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   }
 
 
-  const isOutOfStock = Boolean(
+  const variantOutOfStock = Boolean(
+    selectedVariant &&
+    selectedVariant.unlimitedStock === false &&
+    Number(selectedVariant.stock ?? 0) <= 0
+  );
+
+  const productOutOfStock = Boolean(
     product.status === 'out_of_stock' ||
     (product.stockType === 'numeric'
       ? (!product.unlimitedStock && typeof product.stock === 'number' && product.stock <= 0)
       : (product.stockLinks && Array.isArray(product.stockLinks) ? product.stockLinks.length === 0 : typeof product.stock === 'number' && product.stock <= 0))
   );
+
+  const isOutOfStock = productOutOfStock || variantOutOfStock;
+
+  const activeLimitedStockCount: number | null = (() => {
+    if (selectedVariant && selectedVariant.unlimitedStock === false) {
+      const s = Number(selectedVariant.stock ?? 0);
+      return s > 0 && s < 20 ? s : null;
+    }
+    const isProdUnlimited = Boolean(product.unlimitedStock || (product.stockType === 'numeric' && product.unlimitedStock));
+    if (isProdUnlimited) return null;
+    const s = product.stockType === 'numeric'
+      ? Number(product.stock || 0)
+      : (product.stockLinks ? product.stockLinks.length : Number(product.stock || 0));
+    return s > 0 && s < 20 ? s : null;
+  })();
 
   const activeDescription = (selectedVariant?.description || '').trim() || product.description;
   const parsedDescription = parseProductDescription(activeDescription, product.features);
@@ -625,11 +646,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             <img
               src={productImages[activeImageIndex] || (product.imageUrl || product.image || '').replace(/^"+|"+$/g, '')}
               alt={`${product.name} - صورة ${activeImageIndex + 1}`}
-              className={`w-full h-auto max-h-[460px] object-contain object-center transition-all duration-300 ${isOutOfStock ? 'grayscale opacity-65' : 'group-hover:scale-[1.01]'}`}
+              className={`w-full h-auto max-h-[460px] object-contain object-center transition-all duration-300 ${isOutOfStock ? 'grayscale opacity-80' : 'group-hover:scale-[1.01]'}`}
             />
             {isOutOfStock && (
-              <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] flex items-center justify-center z-10 pointer-events-none">
-                <span className="px-4 py-2 rounded-xl bg-rose-600/95 text-white text-sm font-black shadow-xl border border-white/15">
+              <div className="absolute inset-0 bg-black/25 flex items-center justify-center z-10 pointer-events-none">
+                <span className="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-black shadow-xl border border-white/20">
                   {t('product.outOfStock')}
                 </span>
               </div>
@@ -814,10 +835,10 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           <div className="bg-[var(--store-bg)] border border-emerald-500/25 rounded-2xl p-4 space-y-2">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-2xl sm:text-4xl font-black text-emerald-500 tracking-tight tabular-nums">
+                <span className="text-2xl sm:text-4xl font-black text-emerald-600 dark:text-white tracking-tight tabular-nums">
                   {displayPrice.toLocaleString('en-US')}
                 </span>
-                <span className="text-base sm:text-xl font-black text-emerald-500">
+                <span className="text-base sm:text-xl font-black text-emerald-600 dark:text-white">
                   {t('common.currency')}
                 </span>
                 {(!selectedVariant || !selectedVariant.originalPrice) && product.originalPrice && product.originalPrice > product.price && (
@@ -884,14 +905,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               <Ban className="w-5 h-5 shrink-0 text-red-600 dark:text-red-400" />
               <span>{t('product.outOfStockAlert')}</span>
             </div>
-          ) : !Boolean(product.unlimitedStock || (product.stockType === 'numeric' && product.unlimitedStock)) && 
-             (product.stockType === 'numeric' ? (product.stock || 0) : (product.stockLinks ? product.stockLinks.length : (product.stock || 0))) < 20 && (
+          ) : activeLimitedStockCount !== null && (
             <div className="p-3 rounded-2xl bg-red-500/10 border border-red-500/25 text-red-600 dark:text-red-400 text-xs font-bold flex items-center gap-2 animate-in fade-in">
               <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0"></span>
               <span>
                 {t('product.limitedStockPrefix')}{' '}
                 <strong className="text-sm font-black text-red-600 dark:text-red-400 underline mx-1">
-                  {product.stockType === 'numeric' ? (product.stock || 0) : (product.stockLinks ? product.stockLinks.length : (product.stock || 0))}
+                  {activeLimitedStockCount}
                 </strong>{' '}
                 {t('product.limitedStockSuffix')}
               </span>
@@ -1112,6 +1132,16 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                             <span className={`text-xs sm:text-sm truncate ${isSelected ? 'font-black text-[var(--store-text)]' : 'font-bold text-[var(--store-text)]'}`}>
                               {formatOptionLabel(v.name, product.name)}
                             </span>
+                            {v.unlimitedStock === false && Number(v.stock ?? 0) <= 0 && (
+                              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500 shrink-0">
+                                {lang === 'ar' ? 'نفد' : 'Out'}
+                              </span>
+                            )}
+                            {v.unlimitedStock === false && Number(v.stock ?? 0) > 0 && Number(v.stock ?? 0) < 20 && (
+                              <span className="text-[10px] font-bold text-amber-500 shrink-0">
+                                ({lang === 'ar' ? `بقي ${v.stock}` : `${v.stock} left`})
+                              </span>
+                            )}
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -1832,19 +1862,19 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 <Link
                   key={rp.id}
                   href={`/product/${rp.id}`}
-                  className={`min-w-[68%] sm:min-w-0 snap-start bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl p-3 flex flex-col justify-between gap-2.5 transition-all shadow-2xs group ${rpOutOfStock ? 'opacity-80 grayscale-[75%] hover:border-rose-500/40' : 'hover:border-emerald-500/50'}`}
+                  className={`min-w-[68%] sm:min-w-0 snap-start bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl p-3 flex flex-col justify-between gap-2.5 transition-all shadow-2xs group ${rpOutOfStock ? 'hover:border-rose-500/40' : 'hover:border-emerald-500/50'}`}
                 >
                   <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-[var(--store-bg)] flex items-center justify-center">
                     {rpImg && (
                       <img
                         src={rpImg}
                         alt={rp.name}
-                        className={`w-full h-full object-contain p-1.5 transition-transform duration-300 ${rpOutOfStock ? 'grayscale opacity-65' : 'group-hover:scale-105'}`}
+                        className={`w-full h-full object-contain p-1.5 transition-transform duration-300 ${rpOutOfStock ? 'grayscale opacity-80' : 'group-hover:scale-105'}`}
                       />
                     )}
                     {rpOutOfStock && (
-                      <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] flex items-center justify-center z-10 pointer-events-none">
-                        <span className="px-2.5 py-1 rounded-lg bg-rose-600/95 text-white text-[10px] font-black shadow-md border border-white/15">
+                      <div className="absolute inset-0 bg-black/25 flex items-center justify-center z-10 pointer-events-none">
+                        <span className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-black shadow-md border border-white/20">
                           {t('product.outOfStock')}
                         </span>
                       </div>
@@ -1860,7 +1890,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                       {rp.name}
                     </h3>
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-black text-emerald-500 tabular-nums">
+                      <span className="text-sm font-black text-emerald-600 dark:text-white tabular-nums">
                         {Number(rpPrice || 0).toLocaleString('en-US')} {t('common.currency')}
                       </span>
                       {rp.originalPrice && rp.originalPrice > rpPrice && (
@@ -1891,7 +1921,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             <span className="text-[10px] text-[var(--store-text-muted)] font-bold truncate">
               {selectedVariant ? formatOptionLabel(selectedVariant.name, product.name) : product.name}
             </span>
-            <span className="text-base font-black text-emerald-500 tabular-nums leading-tight">
+            <span className="text-base font-black text-emerald-600 dark:text-white tabular-nums leading-tight">
               {finalDisplayPrice.toLocaleString('en-US')} {t('common.currency')}
             </span>
           </div>

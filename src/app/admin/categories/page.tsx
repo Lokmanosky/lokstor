@@ -6,8 +6,9 @@ import {
   collection, onSnapshot, writeBatch, doc, addDoc, deleteDoc, updateDoc
 } from 'firebase/firestore';
 import {
-  DndContext, DragOverlay, closestCorners,
-  MouseSensor, TouchSensor, useSensor, useSensors,
+  DndContext, DragOverlay, closestCorners, pointerWithin, rectIntersection,
+  MouseSensor, TouchSensor, useSensor, useSensors, useDroppable,
+  type CollisionDetection,
 } from '@dnd-kit/core';
 import {
   SortableContext, useSortable, arrayMove, rectSortingStrategy, verticalListSortingStrategy,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { logAdminActivity } from '@/lib/admin-logger';
 import HeroPhrasesEditor from '@/components/admin/HeroPhrasesEditor';
+import { CategoryIcon, CATEGORY_ICON_OPTIONS, resolveCategoryIcon } from '@/components/CategoryIcon';
 
 interface StoreCategory {
   id: string; name: string; slug: string; emoji?: string; sortOrder: number; createdAt: number;
@@ -33,11 +35,17 @@ interface Prod {
 function ProdCard({ 
   prod, 
   isOverlay, 
-  onQuickMove 
+  onQuickMove,
+  isSelected,
+  onToggleSelect,
+  selectedCount,
 }: { 
   prod: Prod; 
   isOverlay?: boolean; 
   onQuickMove?: (prod: Prod) => void;
+  isSelected?: boolean;
+  onToggleSelect?: (id: string) => void;
+  selectedCount?: number;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: 'prod:' + prod.id,
@@ -46,25 +54,48 @@ function ProdCard({
   const style = { transform: CSS.Transform.toString(transform), transition };
   const img = (prod.imageUrl || prod.image || '').replace(/^"+|"+$/g, '').trim();
   return (
-    <div ref={setNodeRef} style={style}
-      className={'relative bg-[var(--admin-card)] border rounded-lg overflow-hidden group select-none transition-all duration-200 ' + (
+    <div ref={setNodeRef} style={style} {...attributes} {...listeners}
+      className={'relative bg-[var(--admin-card)] border rounded-lg overflow-hidden group select-none cursor-grab active:cursor-grabbing touch-none transition-all duration-200 ' + (
         isOverlay ? 'shadow-2xl border-emerald-500 rotate-2 scale-105 z-50' :
         isDragging ? 'opacity-25 border-dashed border-[var(--admin-primary)] scale-95' :
+        isSelected ? 'border-emerald-400 ring-2 ring-emerald-400/50 shadow-md' :
         'border-[var(--admin-border)] hover:border-[var(--admin-primary)]/60 hover:shadow-md'
       )}
     >
-      {/* Drag handle (visible on mobile touch, hover on desktop) */}
-      <div {...attributes} {...listeners}
-        className="absolute top-1 right-1 z-10 cursor-grab active:cursor-grabbing p-1.5 sm:p-1 rounded-md bg-black/70 sm:bg-black/50 text-white opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity touch-none shadow-xs"
-        title="اسحب لتغيير مكان المنتج"
-      >
-        <GripVertical className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
-      </div>
+      {/* Multi-select checkbox */}
+      {onToggleSelect && !isOverlay && (
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleSelect(prod.id);
+          }}
+          className={`absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-md border flex items-center justify-center transition-all cursor-pointer shadow-xs ${
+            isSelected
+              ? 'bg-emerald-500 border-emerald-400 text-white opacity-100 scale-105'
+              : 'bg-black/60 border-white/60 text-transparent opacity-80 sm:opacity-60 group-hover:opacity-100 hover:border-emerald-400'
+          }`}
+          title={isSelected ? 'إلغاء تحديد المنتج' : 'تحديد المنتج لسحب عدة منتجات معاً'}
+        >
+          <Check className="w-3 h-3 stroke-[3]" />
+        </button>
+      )}
+
+      {/* Multi-drag counter badge on DragOverlay */}
+      {isOverlay && selectedCount && selectedCount > 1 && (
+        <div className="absolute top-1.5 right-1.5 z-20 px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-bold shadow-md">
+          {selectedCount} منتجات
+        </div>
+      )}
 
       {/* Quick Move Button for Mobile & Desktop */}
       {onQuickMove && !isOverlay && (
         <button
           type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
             onQuickMove(prod);
@@ -94,21 +125,33 @@ function ProdCard({
 
 // ── Category section (sortable) ──────────────────────────────────────────────
 function CategorySection({
-  cat, prods, onDelete, onRename, isOverlay, onQuickMove,
+  cat, prods, onDelete, onRename, isOverlay, onQuickMove, onMoveUp, onMoveDown, isFirst, isLast,
+  selectedProdIds, onToggleSelect, onToggleSelectAll,
 }: {
   cat: StoreCategory; prods: Prod[]; onDelete: () => void;
   onRename: (name: string, emoji: string) => void; isOverlay?: boolean;
   onQuickMove?: (prod: Prod) => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  isFirst?: boolean;
+  isLast?: boolean;
+  selectedProdIds?: Set<string>;
+  onToggleSelect?: (id: string) => void;
+  onToggleSelectAll?: (ids: string[]) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: 'cat:' + cat.id,
     data: { type: 'category', cat },
   });
+  const { setNodeRef: setDropRef, isOver: isDropOver } = useDroppable({
+    id: 'drop-zone:' + cat.id,
+    data: { type: 'drop-zone', cat },
+  });
   const style = { transform: CSS.Transform.toString(transform), transition };
   const [collapsed, setCollapsed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [eName, setEName] = useState(cat.name);
-  const [eEmoji, setEEmoji] = useState(cat.emoji || '📦');
+  const [eEmoji, setEEmoji] = useState(resolveCategoryIcon(cat.emoji).key);
   const prodIds = prods.map(p => 'prod:' + p.id);
 
   return (
@@ -130,24 +173,77 @@ function CategorySection({
         </div>
 
         {editing ? (
-          <div className="flex items-center gap-2 flex-1 min-w-0">
-            <input value={eEmoji} onChange={e => setEEmoji(e.target.value)} maxLength={4}
-              className="w-10 text-center px-1 py-1 bg-[var(--admin-card)] border border-[var(--admin-border)] rounded text-sm focus:outline-none" />
-            <input value={eName} onChange={e => setEName(e.target.value)} placeholder="اسم القسم"
-              className="flex-1 min-w-0 px-2 py-1 bg-[var(--admin-card)] border border-[var(--admin-border)] rounded text-sm text-[var(--admin-text)] focus:outline-none focus:border-[var(--admin-primary)]" />
-            <button onClick={() => { onRename(eName, eEmoji); setEditing(false); }}
-              className="p-1.5 rounded bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25 flex-shrink-0"><Check className="w-3.5 h-3.5" /></button>
-            <button onClick={() => setEditing(false)}
-              className="p-1.5 rounded text-[var(--admin-text-muted)] hover:bg-[var(--admin-hover)] flex-shrink-0"><X className="w-3.5 h-3.5" /></button>
+          <div className="flex flex-col gap-2 flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <input value={eName} onChange={e => setEName(e.target.value)} placeholder="اسم القسم"
+                className="flex-1 min-w-0 px-2.5 py-1.5 bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-lg text-sm text-[var(--admin-text)] focus:outline-none focus:border-[var(--admin-primary)]" />
+              <button onClick={() => { onRename(eName, eEmoji); setEditing(false); }}
+                className="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25 flex-shrink-0 cursor-pointer"><Check className="w-4 h-4" /></button>
+              <button onClick={() => setEditing(false)}
+                className="p-1.5 rounded-lg text-[var(--admin-text-muted)] hover:bg-[var(--admin-hover)] flex-shrink-0 cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {CATEGORY_ICON_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                const active = eEmoji === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setEEmoji(opt.key)}
+                    title={opt.label}
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center border transition-all cursor-pointer ${
+                      active
+                        ? 'border-[var(--admin-primary)] bg-[var(--admin-primary)]/20 scale-105'
+                        : 'border-[var(--admin-border)] bg-[var(--admin-card)] hover:border-[var(--admin-primary)]/50'
+                    }`}
+                  >
+                    <Icon className={`w-3.5 h-3.5 ${opt.colorClass}`} />
+                  </button>
+                );
+              })}
+            </div>
           </div>
         ) : (
           <>
-            <span className="text-xl leading-none flex-shrink-0">{cat.emoji}</span>
+            <CategoryIcon value={cat.emoji} sizeClass="w-4 h-4" withBadge />
             <span className="font-semibold text-[var(--admin-text)] flex-1 min-w-0 truncate">{cat.name}</span>
             <code className="text-[10px] font-mono text-[var(--admin-text-muted)] hidden sm:block flex-shrink-0">{cat.slug}</code>
             <span className="text-xs text-[var(--admin-text-muted)] bg-[var(--admin-card)] border border-[var(--admin-border)] rounded-full px-2 py-0.5 flex-shrink-0">
               {prods.length}
             </span>
+            {prods.length > 0 && onToggleSelectAll && selectedProdIds && (
+              <button
+                type="button"
+                onClick={() => onToggleSelectAll(prods.map(p => p.id))}
+                className="text-[11px] px-2 py-1 rounded border border-[var(--admin-border)] bg-[var(--admin-card)] text-[var(--admin-text-muted)] hover:text-[var(--admin-primary)] hover:border-[var(--admin-primary)] transition-colors flex-shrink-0 cursor-pointer"
+                title="تحديد أو إلغاء تحديد كل منتجات هذا القسم"
+              >
+                {prods.every(p => selectedProdIds.has(p.id)) ? 'إلغاء تحديد الكل' : 'تحديد الكل'}
+              </button>
+            )}
+            {onMoveUp && onMoveDown && (
+              <div className="flex items-center gap-1 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={onMoveUp}
+                  disabled={isFirst}
+                  title="تحريك القسم للأعلى"
+                  className="p-1.5 rounded border border-[var(--admin-border)] bg-[var(--admin-card)] text-[var(--admin-text-muted)] hover:text-[var(--admin-primary)] hover:border-[var(--admin-primary)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ChevronUp className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onMoveDown}
+                  disabled={isLast}
+                  title="تحريك القسم للأسفل"
+                  className="p-1.5 rounded border border-[var(--admin-border)] bg-[var(--admin-card)] text-[var(--admin-text-muted)] hover:text-[var(--admin-primary)] hover:border-[var(--admin-primary)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             <button onClick={() => setEditing(true)} title="تعديل اسم القسم"
               className="p-1.5 rounded text-[var(--admin-text-muted)] hover:text-[var(--admin-primary)] hover:bg-[var(--admin-hover)] transition-colors flex-shrink-0">
               <Pencil className="w-3.5 h-3.5" />
@@ -166,9 +262,13 @@ function CategorySection({
 
       {/* Products droppable area */}
       {!collapsed && (
-        <div className="p-3 min-h-[100px]" id={'drop-zone-' + cat.id}>
+        <div
+          ref={setDropRef}
+          id={'drop-zone-' + cat.id}
+          className={`p-3 min-h-[100px] transition-colors rounded-b-xl ${isDropOver ? 'bg-emerald-500/10' : ''}`}
+        >
           {prods.length === 0 ? (
-            <div className="border-2 border-dashed border-[var(--admin-border)] rounded-lg py-8 text-center text-[var(--admin-text-muted)] text-xs transition-colors">
+            <div className={`border-2 border-dashed rounded-lg py-8 text-center text-xs transition-colors ${isDropOver ? 'border-emerald-400 text-emerald-400 bg-emerald-500/10' : 'border-[var(--admin-border)] text-[var(--admin-text-muted)]'}`}>
               <Package className="w-6 h-6 mx-auto mb-2 opacity-30" />
               <p className="font-medium">القسم فارغ</p>
               <p className="mt-0.5 opacity-70">اسحب منتجاً وأفلته هنا</p>
@@ -176,7 +276,15 @@ function CategorySection({
           ) : (
             <SortableContext items={prodIds} strategy={rectSortingStrategy}>
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2">
-                {prods.map(p => <ProdCard key={p.id} prod={p} onQuickMove={onQuickMove} />)}
+                {prods.map(p => (
+                  <ProdCard
+                    key={p.id}
+                    prod={p}
+                    onQuickMove={onQuickMove}
+                    isSelected={selectedProdIds?.has(p.id)}
+                    onToggleSelect={onToggleSelect}
+                  />
+                ))}
               </div>
             </SortableContext>
           )}
@@ -345,11 +453,58 @@ export default function CategoriesPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [newName, setNewName] = useState('');
   const [newSlug, setNewSlug] = useState('');
-  const [newEmoji, setNewEmoji] = useState('📦');
+  const [newEmoji, setNewEmoji] = useState('package');
   const [adding, setAdding] = useState(false);
 
   // Quick move product modal
   const [movingProd, setMovingProd] = useState<Prod | null>(null);
+
+  // Multi-select products for bulk drag/move
+  const [selectedProdIds, setSelectedProdIds] = useState<Set<string>>(new Set());
+  const toggleProdSelect = (id: string) => {
+    setSelectedProdIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const toggleSelectAllInList = (ids: string[]) => {
+    setSelectedProdIds(prev => {
+      const next = new Set(prev);
+      const allSelected = ids.length > 0 && ids.every(id => next.has(id));
+      if (allSelected) ids.forEach(id => next.delete(id));
+      else ids.forEach(id => next.add(id));
+      return next;
+    });
+  };
+  const handleBulkMoveToCat = async (targetCat: StoreCategory) => {
+    if (selectedProdIds.size === 0) return;
+    const ids = Array.from(selectedProdIds);
+    setSaving(true);
+    try {
+      const baseOrder = prodsByCat[targetCat.id]?.length ?? 0;
+      const batch = writeBatch(db);
+      ids.forEach((id, i) => {
+        batch.update(doc(db, 'products', id), {
+          type: targetCat.slug,
+          category: targetCat.name,
+          sortOrder: baseOrder + i,
+        });
+      });
+      await batch.commit();
+      setSelectedProdIds(new Set());
+      notify(`تم نقل ${ids.length} منتجات إلى قسم ${targetCat.name}`);
+      await logAdminActivity({
+        category: 'categories',
+        actionType: 'reorder',
+        title: `نقل جماعي (${ids.length}) لقسم: ${targetCat.name}`,
+        description: `تم نقل ${ids.length} منتجات إلى قسم "${targetCat.name}"`,
+        metadata: { count: ids.length, toCategory: targetCat.name }
+      });
+    } catch (e: any) { notify('فشل: ' + e?.message, 'error'); }
+    finally { setSaving(false); }
+  };
 
   const EMOJI_PRESETS = ['📦','🎮','🔑','📱','💻','🎵','📺','🎓','📚','🎁','⭐','🛡️','⚡','🔥','🎨','🏆','🌐','🎯'];
 
@@ -383,11 +538,14 @@ export default function CategoriesPage() {
     const grouped: Record<string, Prod[]> = {};
     const assigned = new Set<string>();
     for (const cat of cats) {
+      const slugLower = (cat.slug || '').trim().toLowerCase();
+      const nameLower = (cat.name || '').trim().toLowerCase();
       grouped[cat.id] = prods.filter(p => {
-        const match = p.type === cat.slug
-          || (p.category || '').toLowerCase() === cat.name.toLowerCase()
-          || (p.category || '') === cat.slug
-          || (p.category || '').toLowerCase().includes(cat.slug.toLowerCase());
+        const pType = (p.type || '').trim().toLowerCase();
+        const pCat = (p.category || '').trim().toLowerCase();
+        const match =
+          (slugLower !== '' && (pType === slugLower || pCat === slugLower)) ||
+          (nameLower !== '' && pCat === nameLower);
         if (match) assigned.add(p.id);
         return match;
       });
@@ -443,8 +601,8 @@ export default function CategoriesPage() {
 
     const activeType = active.data.current?.type;
     const overType = over.data.current?.type;
-    const activeRaw = (active.id as string).replace(/^(cat:|prod:)/, '');
-    const overRaw = (over.id as string).replace(/^(cat:|prod:)/, '');
+    const activeRaw = (active.id as string).replace(/^(cat:|prod:|drop-zone:)/, '');
+    const overRaw = (over.id as string).replace(/^(cat:|prod:|drop-zone:)/, '');
 
     // ── Reorder categories ────────────────────────────────────────────────
     if (activeType === 'category') {
@@ -485,9 +643,9 @@ export default function CategoriesPage() {
       if (!fromCatId) fromCatId = '__uncategorized__';
 
       // Find target container
-      if (overType === 'category') {
-        // Dropped on a category header
-        toCatId = overRaw;
+      if (overType === 'category' || overType === 'drop-zone') {
+        // Dropped on a category header or empty category drop-zone
+        toCatId = over.data.current?.cat?.id || overRaw;
       } else if (overType === 'product') {
         // Dropped on another product - find which container it's in
         const overProd = over.data.current?.prod as Prod;
@@ -500,23 +658,51 @@ export default function CategoriesPage() {
       }
 
       const targetCat = cats.find(c => c.id === toCatId);
+      const isBulkDrag = selectedProdIds.size > 0 && selectedProdIds.has(activeProd.id);
+      const movingIds = isBulkDrag ? Array.from(selectedProdIds) : [activeProd.id];
+
       setSaving(true);
       try {
-        const updates: Record<string, any> = { sortOrder: prodsByCat[toCatId || '__uncategorized__']?.length ?? 0 };
-        if (targetCat && toCatId !== fromCatId) {
-          // Moving to a different category - update type + category fields
-          updates.type = targetCat.slug;
-          updates.category = targetCat.name;
-          notify('تم نقل "' + activeProd.name + '" إلى قسم ' + targetCat.name);
-          await logAdminActivity({
-            category: 'categories',
-            actionType: 'reorder',
-            title: `نقل منتج لقسم: ${targetCat.name}`,
-            description: `تم نقل المنتج "${activeProd.name}" إلى قسم "${targetCat.name}"`,
-            targetId: activeProd.id,
-            targetName: activeProd.name,
-            metadata: { toCategory: targetCat.name }
-          });
+        if (targetCat && (toCatId !== fromCatId || movingIds.length > 1)) {
+          // Moving one or multiple selected products to target category
+          const baseOrder = prodsByCat[toCatId || '__uncategorized__']?.length ?? 0;
+          if (movingIds.length > 1) {
+            const batch = writeBatch(db);
+            movingIds.forEach((id, i) => {
+              batch.update(doc(db, 'products', id), {
+                type: targetCat.slug,
+                category: targetCat.name,
+                sortOrder: baseOrder + i,
+              });
+            });
+            await batch.commit();
+            setSelectedProdIds(new Set());
+            notify(`تم نقل ${movingIds.length} منتجات إلى قسم ${targetCat.name}`);
+            await logAdminActivity({
+              category: 'categories',
+              actionType: 'reorder',
+              title: `نقل جماعي (${movingIds.length}) لقسم: ${targetCat.name}`,
+              description: `تم سحب ونقل ${movingIds.length} منتجات إلى قسم "${targetCat.name}"`,
+              metadata: { count: movingIds.length, toCategory: targetCat.name }
+            });
+          } else {
+            const updates: Record<string, any> = {
+              sortOrder: baseOrder,
+              type: targetCat.slug,
+              category: targetCat.name,
+            };
+            if (activeProd.id) await updateDoc(doc(db, 'products', activeProd.id), updates);
+            notify('تم نقل "' + activeProd.name + '" إلى قسم ' + targetCat.name);
+            await logAdminActivity({
+              category: 'categories',
+              actionType: 'reorder',
+              title: `نقل منتج لقسم: ${targetCat.name}`,
+              description: `تم نقل المنتج "${activeProd.name}" إلى قسم "${targetCat.name}"`,
+              targetId: activeProd.id,
+              targetName: activeProd.name,
+              metadata: { toCategory: targetCat.name }
+            });
+          }
         } else {
           // Reorder within same category - get new position
           const sameCatProds = [...(prodsByCat[fromCatId] || [])];
@@ -540,7 +726,6 @@ export default function CategoriesPage() {
           }
           return;
         }
-        if (activeProd.id) await updateDoc(doc(db, 'products', activeProd.id), updates);
       } catch (e: any) { notify('فشل: ' + e?.message, 'error'); }
       finally { setSaving(false); }
     }
@@ -552,13 +737,14 @@ export default function CategoriesPage() {
     if (!newName.trim()) return;
     setAdding(true);
     try {
-      const slug = newSlug.trim() || slugify(newName);
-      const catEmoji = newEmoji.trim() || '📦';
+      const rawSlug = newSlug.trim() || slugify(newName);
+      const slug = rawSlug || `cat-${Date.now().toString(36)}`;
+      const catEmoji = newEmoji.trim() || 'package';
       const docRef = await addDoc(collection(db, 'storeCategories'), {
         name: newName.trim(), slug, emoji: catEmoji,
         sortOrder: cats.length, createdAt: Date.now(),
       });
-      setNewName(''); setNewSlug(''); setNewEmoji('📦');
+      setNewName(''); setNewSlug(''); setNewEmoji('package');
       setShowAdd(false);
       notify('تم إضافة القسم "' + newName.trim() + '"');
       await logAdminActivity({
@@ -637,6 +823,26 @@ export default function CategoriesPage() {
     finally { setSaving(false); }
   };
 
+  // Custom collision detection: prioritize pointerWithin (prod -> drop-zone -> cat) so empty categories catch drops reliably
+  const customCollisionDetection: CollisionDetection = (args) => {
+    const activeType = args.active.data.current?.type;
+    if (activeType === 'category') {
+      const catContainers = args.droppableContainers.filter(c => String(c.id).startsWith('cat:'));
+      return closestCorners({ ...args, droppableContainers: catContainers });
+    }
+    const pointerHits = pointerWithin(args);
+    if (pointerHits.length > 0) {
+      const prodHit = pointerHits.find(h => String(h.id).startsWith('prod:'));
+      if (prodHit) return [prodHit];
+      const zoneHit = pointerHits.find(h => String(h.id).startsWith('drop-zone:'));
+      if (zoneHit) return [zoneHit];
+      const catHit = pointerHits.find(h => String(h.id).startsWith('cat:'));
+      if (catHit) return [catHit];
+      return pointerHits;
+    }
+    return rectIntersection(args);
+  };
+
   // Active item for overlay
   const activeCat = activeData?.type === 'category' ? cats.find(c => c.id === (activeId || '').replace('cat:', '')) : null;
   const activeProd = activeData?.type === 'product' ? activeData.prod as Prod : null;
@@ -695,13 +901,26 @@ export default function CategoriesPage() {
             <form onSubmit={handleAdd} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-[var(--admin-text-muted)] mb-2">الأيقونة</label>
-                <div className="flex flex-wrap gap-1.5 mb-2">
-                  {EMOJI_PRESETS.map(e => (
-                    <button key={e} type="button" onClick={() => setNewEmoji(e)}
-                      className={'w-8 h-8 text-base rounded-lg flex items-center justify-center border transition-all ' +
-                        (newEmoji === e ? 'border-[var(--admin-primary)] bg-[var(--admin-primary)]/15 scale-110' : 'border-[var(--admin-border)] bg-[var(--admin-bg)] hover:border-[var(--admin-primary)]/50')}
-                    >{e}</button>
-                  ))}
+                <div className="grid grid-cols-7 gap-2 mb-2">
+                  {CATEGORY_ICON_OPTIONS.map((opt) => {
+                    const Icon = opt.icon;
+                    const active = newEmoji === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setNewEmoji(opt.key)}
+                        title={opt.label}
+                        className={`h-9 rounded-xl flex items-center justify-center border transition-all cursor-pointer ${
+                          active
+                            ? 'border-[var(--admin-primary)] bg-[var(--admin-primary)]/20 ring-1 ring-[var(--admin-primary)]/40 scale-105'
+                            : 'border-[var(--admin-border)] bg-[var(--admin-bg)] hover:border-[var(--admin-primary)]/50'
+                        }`}
+                      >
+                        <Icon className={`w-4 h-4 ${opt.colorClass}`} />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
               <div>
@@ -739,7 +958,7 @@ export default function CategoriesPage() {
           <p>جاري التحميل...</p>
         </div>
       ) : (
-        <DndContext sensors={sensors} collisionDetection={closestCorners}
+        <DndContext sensors={sensors} collisionDetection={customCollisionDetection}
           onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
           
           {/* Categories sortable list */}
@@ -757,11 +976,42 @@ export default function CategoriesPage() {
                   </button>
                 </div>
               ) : (
-                cats.map(cat => (
+                cats.map((cat, idx) => (
                   <CategorySection key={cat.id} cat={cat} prods={prodsByCat[cat.id] || []}
                     onDelete={() => handleDeleteCat(cat)}
                     onRename={(name, emoji) => handleRename(cat, name, emoji)}
                     onQuickMove={setMovingProd}
+                    selectedProdIds={selectedProdIds}
+                    onToggleSelect={toggleProdSelect}
+                    onToggleSelectAll={toggleSelectAllInList}
+                    isFirst={idx === 0}
+                    isLast={idx === cats.length - 1}
+                    onMoveUp={async () => {
+                      if (idx === 0) return;
+                      const reordered = arrayMove(cats, idx, idx - 1);
+                      setCats(reordered);
+                      setSaving(true);
+                      try {
+                        const batch = writeBatch(db);
+                        reordered.forEach((c, i) => batch.update(doc(db, 'storeCategories', c.id), { sortOrder: i }));
+                        await batch.commit();
+                      } finally {
+                        setSaving(false);
+                      }
+                    }}
+                    onMoveDown={async () => {
+                      if (idx === cats.length - 1) return;
+                      const reordered = arrayMove(cats, idx, idx + 1);
+                      setCats(reordered);
+                      setSaving(true);
+                      try {
+                        const batch = writeBatch(db);
+                        reordered.forEach((c, i) => batch.update(doc(db, 'storeCategories', c.id), { sortOrder: i }));
+                        await batch.commit();
+                      } finally {
+                        setSaving(false);
+                      }
+                    }}
                   />
                 ))
               )}
@@ -783,7 +1033,13 @@ export default function CategoriesPage() {
                 <SortableContext items={(prodsByCat['__uncategorized__'] || []).map(p => 'prod:' + p.id)} strategy={rectSortingStrategy}>
                   <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2">
                     {(prodsByCat['__uncategorized__'] || []).map(p => (
-                      <ProdCard key={p.id} prod={p} onQuickMove={setMovingProd} />
+                      <ProdCard
+                        key={p.id}
+                        prod={p}
+                        onQuickMove={setMovingProd}
+                        isSelected={selectedProdIds.has(p.id)}
+                        onToggleSelect={toggleProdSelect}
+                      />
                     ))}
                   </div>
                 </SortableContext>
@@ -797,9 +1053,54 @@ export default function CategoriesPage() {
               <CategorySection cat={activeCat} prods={prodsByCat[activeCat.id] || []}
                 onDelete={() => {}} onRename={() => {}} isOverlay />
             )}
-            {activeProd && <ProdCard prod={activeProd} isOverlay />}
+            {activeProd && (
+              <ProdCard
+                prod={activeProd}
+                isOverlay
+                selectedCount={selectedProdIds.has(activeProd.id) ? selectedProdIds.size : 1}
+              />
+            )}
           </DragOverlay>
         </DndContext>
+      )}
+
+      {/* Floating Bulk Selection Bar */}
+      {selectedProdIds.size > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-2xl bg-[var(--admin-card)] border border-emerald-500/50 rounded-2xl shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 backdrop-blur-md">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-500 text-white text-xs font-bold">
+              {selectedProdIds.size}
+            </span>
+            <div className="text-xs">
+              <p className="font-bold text-[var(--admin-text)]">منتجات محددة</p>
+              <p className="text-[var(--admin-text-muted)]">اسحب أي منتج محدد لإفلات الكل، أو انقلها مباشرة:</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <select
+              defaultValue=""
+              disabled={saving}
+              onChange={(e) => {
+                const target = cats.find(c => c.id === e.target.value);
+                if (target) handleBulkMoveToCat(target);
+                e.target.value = '';
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[var(--admin-bg)] border border-[var(--admin-border)] text-xs text-[var(--admin-text)] focus:outline-none focus:border-[var(--admin-primary)] cursor-pointer"
+            >
+              <option value="" disabled>نقل الكل إلى قسم...</option>
+              {cats.map(c => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setSelectedProdIds(new Set())}
+              className="px-3 py-1.5 rounded-lg border border-[var(--admin-border)] text-xs text-[var(--admin-text-muted)] hover:text-red-400 hover:border-red-400/40 transition-colors cursor-pointer"
+            >
+              إلغاء التحديد
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Quick Move Product Modal (Mobile Friendly) */}
@@ -844,7 +1145,7 @@ export default function CategoriesPage() {
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <span className="text-lg">{c.emoji || '📦'}</span>
+                      <CategoryIcon value={c.emoji} sizeClass="w-4 h-4" />
                       <span className="text-sm font-semibold text-[var(--admin-text)]">{c.name}</span>
                     </div>
                     {isCurrent ? (

@@ -763,6 +763,8 @@ export default function ProductForm({ productId }: ProductFormProps) {
         ...(v.description?.trim() ? { description: v.description.trim() } : { description: '' }),
         hasWarranty: Boolean(v.hasWarranty),
         ...(v.warrantyText?.trim() ? { warrantyText: v.warrantyText.trim() } : { warrantyText: '' }),
+        unlimitedStock: v.unlimitedStock !== undefined ? Boolean(v.unlimitedStock) : true,
+        ...(v.unlimitedStock === false ? { stock: Math.max(0, Number(v.stock ?? 0)) } : {}),
       })) : [],
       requiresCustomerInfo: Boolean(requiresCustomerInfo),
       requiredFields: requiresCustomerInfo ? requiredFields.filter(f => f.label.trim()) : [],
@@ -895,7 +897,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
           targetName: cleanPayload.name,
           metadata: { price: cleanPayload.price, priceUsd: cleanPayload.priceUsd, dollarRate: cleanPayload.dollarRate, category: cleanPayload.category, imagesCount: cleanImages.length, stock: computedStock }
         });
-        router.push('/admin/products');
+        router.replace(`/admin/products/${newDocRef.id}/edit`);
       }
     } catch (err: any) {
       setError('فشل الحفظ في قاعدة البيانات: ' + err.message);
@@ -1445,7 +1447,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
                             placeholder="وصف مستقل لهذه الباقة فقط (اختياري — اتركه فارغاً لاستخدام الوصف الموحد للمنتج)"
                             className={inputCls + ' text-[11px] resize-y flex-1'}
                           />
-                          <div className="flex flex-col gap-1.5 shrink-0 sm:w-48">
+                          <div className="flex flex-col gap-1.5 shrink-0 sm:w-52">
                             <label className="inline-flex items-center gap-2 px-2.5 py-2 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-card)] cursor-pointer text-[11px] font-bold">
                               <input
                                 type="checkbox"
@@ -1466,6 +1468,30 @@ export default function ProductForm({ productId }: ProductFormProps) {
                                 className={inputCls + ' text-[11px]'}
                               />
                             )}
+                            {/* Per-variant Stock / Quantity */}
+                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-card)]">
+                              <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-bold flex-1">
+                                <input
+                                  type="checkbox"
+                                  checked={v.unlimitedStock !== false}
+                                  onChange={e => updateVariant(idx, 'unlimitedStock' as keyof ProductVariant, e.target.checked)}
+                                  className="w-3.5 h-3.5 accent-emerald-500 rounded cursor-pointer"
+                                />
+                                <span className={v.unlimitedStock !== false ? 'text-emerald-500' : 'text-[var(--admin-text-muted)]'}>
+                                  {v.unlimitedStock !== false ? 'كمية غير محدودة' : 'كمية محددة:'}
+                                </span>
+                              </label>
+                              {v.unlimitedStock === false && (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={v.stock ?? 0}
+                                  onChange={e => updateVariant(idx, 'stock' as keyof ProductVariant, Math.max(0, Number(e.target.value || 0)))}
+                                  className="w-16 px-2 py-0.5 rounded border border-[var(--admin-border)] bg-[var(--admin-bg)] text-[11px] font-bold text-center text-[var(--admin-text)] focus:outline-none focus:border-[var(--admin-primary)]"
+                                  title="الكمية المتوفرة لهذه الباقة"
+                                />
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>

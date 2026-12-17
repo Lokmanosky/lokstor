@@ -10,6 +10,8 @@ export interface ProductVariant {
   description?: string; // Optional independent description for this specific option
   hasWarranty?: boolean; // Optional per-variant warranty toggle
   warrantyText?: string; // Optional per-variant warranty text
+  stock?: number;      // Optional per-variant stock count
+  unlimitedStock?: boolean; // Optional per-variant unlimited stock flag
   inStock?: boolean;
 }
 

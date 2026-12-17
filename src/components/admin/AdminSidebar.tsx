@@ -8,8 +8,8 @@ import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
   LayoutDashboard, ShoppingCart, Package, BarChart3, Eye,
-  Settings, ChevronLeft, AlertTriangle, Boxes,
-  Sun, Moon, Store, FolderOpen, Star, Megaphone, Tag, History, Loader2
+  Settings, ChevronLeft, ChevronUp, ChevronDown, AlertTriangle, Boxes,
+  Sun, Moon, Store, FolderOpen, Star, Megaphone, Tag, History, Loader2, ArrowUpDown, RotateCcw
 } from 'lucide-react';
 
 interface Props { open: boolean; setOpen: (v: boolean) => void; isMobile?: boolean; }
@@ -22,6 +22,18 @@ export default function AdminSidebar({ open, setOpen, isMobile }: Props) {
   const [pendingCount, setPendingCount] = useState(0);
   const [pendingReviewsCount, setPendingReviewsCount] = useState(0);
   const [theme, setTheme] = useState('light');
+  const [isReordering, setIsReordering] = useState(false);
+  const [customOrder, setCustomOrder] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    try {
+      const savedOrder = localStorage.getItem('admin_sidebar_order');
+      if (savedOrder) {
+        const parsed = JSON.parse(savedOrder);
+        if (Array.isArray(parsed)) setCustomOrder(parsed);
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     try { router.prefetch('/'); } catch { }
@@ -36,7 +48,7 @@ export default function AdminSidebar({ open, setOpen, isMobile }: Props) {
   };
 
   useEffect(() => {
-    const saved = (localStorage.getItem('adminTheme') || localStorage.getItem('store-theme') || 'light') as 'light' | 'dark';
+    const saved = (localStorage.getItem('store-theme') || localStorage.getItem('adminTheme') || 'light') as 'light' | 'dark';
     setTheme(saved);
 
     const handleThemeChange = (e: any) => {
@@ -76,21 +88,49 @@ export default function AdminSidebar({ open, setOpen, isMobile }: Props) {
     window.dispatchEvent(new CustomEvent('lokstor-theme-change', { detail: newTheme }));
   };
 
-  const navItems = [
+  const defaultNavItems = [
     { href: '/admin', label: t('nav.adminDashboard'), icon: LayoutDashboard },
+    { href: '/admin/products', label: t('nav.adminProducts'), icon: Package },
+    { href: '/admin/orders', label: t('nav.adminOrders'), icon: ShoppingCart, badge: pendingCount },
     { href: '/admin/analytics', label: lang === 'ar' ? 'الإحصائيات' : lang === 'fr' ? 'Statistiques' : 'Analytics', icon: BarChart3 },
     { href: '/admin/visitors', label: lang === 'ar' ? 'الزيارات والزوار' : lang === 'fr' ? 'Visiteurs' : 'Visitors', icon: Eye },
-    { href: '/admin/orders', label: t('nav.adminOrders'), icon: ShoppingCart, badge: pendingCount },
-    { href: '/admin/abandoned', label: t('nav.adminAbandoned'), icon: AlertTriangle },
-    { href: '/admin/products', label: t('nav.adminProducts'), icon: Package },
     { href: '/admin/categories', label: t('nav.adminCategories'), icon: FolderOpen },
     { href: '/admin/discounts', label: t('nav.adminDiscounts'), icon: Tag },
     { href: '/admin/ticker', label: t('nav.adminTicker'), icon: Megaphone },
+    { href: '/admin/abandoned', label: t('nav.adminAbandoned'), icon: AlertTriangle },
     { href: '/admin/inventory', label: t('nav.adminInventory'), icon: Boxes },
     { href: '/admin/reviews', label: t('nav.adminReviews'), icon: Star, badge: pendingReviewsCount },
     { href: '/admin/logs', label: t('nav.adminLogs'), icon: History },
     { href: '/admin/settings', label: t('nav.adminSettings'), icon: Settings },
   ];
+
+  const navItems = customOrder
+    ? [
+        ...customOrder
+          .map((href) => defaultNavItems.find((item) => item.href === href))
+          .filter((item): item is NonNullable<typeof item> => Boolean(item)),
+        ...defaultNavItems.filter((item) => !customOrder.includes(item.href)),
+      ]
+    : defaultNavItems;
+
+  const moveSidebarItem = (index: number, direction: 'up' | 'down') => {
+    const target = direction === 'up' ? index - 1 : index + 1;
+    if (target < 0 || target >= navItems.length) return;
+    const order = navItems.map((i) => i.href);
+    const [moved] = order.splice(index, 1);
+    order.splice(target, 0, moved);
+    setCustomOrder(order);
+    try {
+      localStorage.setItem('admin_sidebar_order', JSON.stringify(order));
+    } catch {}
+  };
+
+  const resetSidebarOrder = () => {
+    setCustomOrder(null);
+    try {
+      localStorage.removeItem('admin_sidebar_order');
+    } catch {}
+  };
 
   return (
     <aside className={`fixed top-0 ${lang === 'ar' ? 'right-0 border-l' : 'left-0 border-r'} h-full z-50 bg-[var(--admin-sidebar)] border-[var(--admin-border)] flex flex-col transition-all duration-300 ${isMobile ? (open ? 'w-64 translate-x-0' : (lang === 'ar' ? 'w-64 translate-x-full' : 'w-64 -translate-x-full')) : (open ? 'w-64' : 'w-16')
@@ -153,35 +193,85 @@ export default function AdminSidebar({ open, setOpen, isMobile }: Props) {
             )}
           </Link>
         </div>
-        {navItems.map(({ href, label, icon: Icon, badge }) => {
+        {(open || isMobile) && (
+          <div className="mb-2 flex items-center justify-between gap-1.5 px-1">
+            <button
+              type="button"
+              onClick={() => setIsReordering((prev) => !prev)}
+              className={`flex items-center gap-1.5 text-[11px] font-bold px-2 py-1 rounded-md border transition-colors cursor-pointer ${
+                isReordering
+                  ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/40'
+                  : 'text-[var(--admin-text-muted)] border-transparent hover:bg-[var(--admin-hover)] hover:text-[var(--admin-text)]'
+              }`}
+              title="تخصيص ترتيب عناصر القائمة"
+            >
+              <ArrowUpDown className="w-3 h-3" />
+              <span>{isReordering ? 'إنهاء الترتيب' : 'ترتيب القائمة'}</span>
+            </button>
+            {customOrder && (
+              <button
+                type="button"
+                onClick={resetSidebarOrder}
+                className="p-1 rounded-md text-[var(--admin-text-muted)] hover:text-[var(--admin-primary)] hover:bg-[var(--admin-hover)] cursor-pointer"
+                title="إعادة للترتيب الافتراضي"
+              >
+                <RotateCcw className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        )}
+        {navItems.map(({ href, label, icon: Icon, badge }, idx) => {
           const isActive = href === '/admin' ? pathname === '/admin' : pathname.startsWith(href);
           const showLabel = isMobile || open;
           const activeBorder = lang === 'ar' ? 'border-r-2' : 'border-l-2';
           return (
-            <Link
-              key={href}
-              href={href}
-              onClick={() => { if (isMobile) setOpen(false); }}
-              className={`admin-sidebar-link flex items-center gap-3 px-3 py-2.5 text-sm font-semibold transition-all duration-200 group relative rounded-md ${isActive ? `active ${activeBorder} border-[var(--admin-sidebar-active)]` : `${activeBorder} border-transparent hover:bg-[var(--admin-hover)]`
-                }`}
-            >
-              <Icon className="w-[18px] h-[18px] flex-shrink-0 transition-colors" />
-              {showLabel && (
-                <span className="flex-1 text-sm font-semibold">
-                  {label}
-                </span>
-              )}
-              {badge !== undefined && badge > 0 && (
-                <span className={`text-white bg-emerald-600 text-[10px] font-bold rounded-full flex items-center justify-center flex-shrink-0 ${showLabel ? 'px-2 py-0.5 min-w-[20px]' : 'absolute top-1 left-1 w-4 h-4'}`}>
-                  {badge > 99 ? '99+' : badge}
-                </span>
-              )}
-              {!showLabel && (
-                <div className="absolute right-full mr-3 bg-[var(--admin-card)] text-[var(--admin-text)] text-xs border border-[var(--admin-border)] px-2 py-1 rounded shadow-md whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
-                  {label}
+            <div key={href} className="flex items-center gap-1">
+              <Link
+                href={href}
+                onClick={() => { if (isMobile) setOpen(false); }}
+                className={`flex-1 admin-sidebar-link flex items-center gap-3 px-3 py-2.5 text-sm font-semibold transition-all duration-200 group relative rounded-md ${isActive ? `active ${activeBorder} border-[var(--admin-sidebar-active)]` : `${activeBorder} border-transparent hover:bg-[var(--admin-hover)]`
+                  }`}
+              >
+                <Icon className="w-[18px] h-[18px] flex-shrink-0 transition-colors" />
+                {showLabel && (
+                  <span className="flex-1 text-sm font-semibold">
+                    {label}
+                  </span>
+                )}
+                {badge !== undefined && badge > 0 && (
+                  <span className={`text-white bg-emerald-600 text-[10px] font-bold rounded-full flex items-center justify-center flex-shrink-0 ${showLabel ? 'px-2 py-0.5 min-w-[20px]' : 'absolute top-1 left-1 w-4 h-4'}`}>
+                    {badge > 99 ? '99+' : badge}
+                  </span>
+                )}
+                {!showLabel && (
+                  <div className="absolute right-full mr-3 bg-[var(--admin-card)] text-[var(--admin-text)] text-xs border border-[var(--admin-border)] px-2 py-1 rounded shadow-md whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                    {label}
+                  </div>
+                )}
+              </Link>
+              {isReordering && showLabel && (
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => moveSidebarItem(idx, 'up')}
+                    disabled={idx === 0}
+                    className="p-1 rounded border border-[var(--admin-border)] bg-[var(--admin-card)] text-[var(--admin-text-muted)] hover:text-[var(--admin-primary)] disabled:opacity-30 cursor-pointer"
+                    title="أعلى"
+                  >
+                    <ChevronUp className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveSidebarItem(idx, 'down')}
+                    disabled={idx === navItems.length - 1}
+                    className="p-1 rounded border border-[var(--admin-border)] bg-[var(--admin-card)] text-[var(--admin-text-muted)] hover:text-[var(--admin-primary)] disabled:opacity-30 cursor-pointer"
+                    title="أسفل"
+                  >
+                    <ChevronDown className="w-3 h-3" />
+                  </button>
                 </div>
               )}
-            </Link>
+            </div>
           );
         })}
       </nav>
