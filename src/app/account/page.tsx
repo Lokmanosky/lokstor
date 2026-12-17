@@ -28,6 +28,8 @@ import {
   Settings,
   Sparkles,
   CreditCard,
+  Heart,
+  Trash2,
   Lock,
   Save,
   Eye,
@@ -45,7 +47,30 @@ export default function CustomerAccountPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Profile edit state
-  const [activeTab, setActiveTab] = useState<'orders' | 'profile'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'favorites' | 'profile'>('orders');
+  const [favorites, setFavorites] = useState<Array<{
+    id: string;
+    name: string;
+    price: number;
+    originalPrice?: number | null;
+    imageUrl?: string;
+    category?: string;
+  }>>([]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('lokstor_favorites') || '[]');
+      if (Array.isArray(saved)) setFavorites(saved);
+    } catch {}
+  }, []);
+
+  const removeFavorite = (id: string) => {
+    const next = favorites.filter((f) => f.id !== id);
+    setFavorites(next);
+    try {
+      localStorage.setItem('lokstor_favorites', JSON.stringify(next));
+    } catch {}
+  };
   const [displayName, setDisplayName] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -462,6 +487,7 @@ Store: https://lokstor.vercel.app
       <div className="flex gap-2 border-b border-[var(--store-border)]">
         {[
           { key: 'orders' as const, label: t('account.tabOrders'), icon: <Package className="w-4 h-4" /> },
+          { key: 'favorites' as const, label: lang === 'ar' ? `المفضلة (${favorites.length})` : lang === 'fr' ? `Favoris (${favorites.length})` : `Favorites (${favorites.length})`, icon: <Heart className="w-4 h-4" /> },
           { key: 'profile' as const, label: t('account.tabProfile'), icon: <KeyRound className="w-4 h-4" /> },
         ].map(tab => (
           <button key={tab.key} onClick={() => setActiveTab(tab.key)}
@@ -642,6 +668,76 @@ Store: https://lokstor.vercel.app
                   </div>
                 );
               })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Favorites Tab */}
+      {activeTab === 'favorites' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-[var(--store-text)] flex items-center gap-2">
+              <Heart className="w-5 h-5 text-rose-500 fill-rose-500" />
+              <span>{lang === 'ar' ? 'المنتجات المفضلة' : lang === 'fr' ? 'Mes favoris' : 'Favorite Products'}</span>
+            </h2>
+            <Link href="/" className="text-xs font-bold text-emerald-500 hover:underline">
+              {lang === 'ar' ? 'تصفح المتجر' : 'Browse Store'}
+            </Link>
+          </div>
+
+          {favorites.length === 0 ? (
+            <div className="bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl p-10 text-center space-y-3">
+              <Heart className="w-10 h-10 text-[var(--store-text-muted)] mx-auto opacity-40" />
+              <p className="text-sm font-bold text-[var(--store-text)]">
+                {lang === 'ar' ? 'قائمة المفضلة فارغة حالياً' : lang === 'fr' ? 'Aucun favori pour le moment' : 'No favorite products yet'}
+              </p>
+              <p className="text-xs text-[var(--store-text-muted)]">
+                {lang === 'ar' ? 'اضغط على زر "المفضلة" في أي منتج ليظهر هنا للوصول السريع.' : 'Tap Favorite on any product to save it here.'}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {favorites.map((fav) => (
+                <div
+                  key={fav.id}
+                  className="bg-[var(--store-card)] border border-[var(--store-border)] rounded-2xl p-3.5 flex flex-col justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <Link href={`/product/${fav.id}`} className="w-16 h-16 rounded-xl bg-[var(--store-bg)] border border-[var(--store-border)] overflow-hidden shrink-0 flex items-center justify-center">
+                      {fav.imageUrl ? (
+                        <img src={fav.imageUrl} alt={fav.name} className="w-full h-full object-contain p-1" />
+                      ) : (
+                        <Package className="w-6 h-6 text-[var(--store-text-muted)]" />
+                      )}
+                    </Link>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <Link href={`/product/${fav.id}`} className="text-xs sm:text-sm font-bold text-[var(--store-text)] hover:text-emerald-500 line-clamp-2 block">
+                        {fav.name}
+                      </Link>
+                      <span className="text-sm font-black text-emerald-500 tabular-nums block">
+                        {formatCurrency(Number(fav.price || 0))}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/product/${fav.id}`}
+                      className="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs text-center transition-colors"
+                    >
+                      {lang === 'ar' ? 'عرض المنتج' : lang === 'fr' ? 'Voir le produit' : 'View Product'}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => removeFavorite(fav.id)}
+                      className="p-2 rounded-xl border border-[var(--store-border)] text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      title={lang === 'ar' ? 'إزالة من المفضلة' : 'Remove'}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>

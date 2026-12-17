@@ -120,6 +120,14 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   useEffect(() => {
     setActiveImageIndex(0);
+    try {
+      const saved = JSON.parse(localStorage.getItem('lokstor_favorites') || '[]');
+      if (Array.isArray(saved)) {
+        setLiked(saved.some((item: { id?: string }) => item?.id === productId));
+      }
+    } catch {
+      setLiked(false);
+    }
   }, [productId]);
 
   const prevImage = (e?: React.MouseEvent) => {
@@ -311,6 +319,27 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         setCopiedLink(true);
         setTimeout(() => setCopiedLink(false), 2000);
       }
+    } catch {}
+  };
+
+  const handleToggleFavorite = () => {
+    if (!product) return;
+    const nextLiked = !liked;
+    setLiked(nextLiked);
+    try {
+      const raw = JSON.parse(localStorage.getItem('lokstor_favorites') || '[]');
+      const list = Array.isArray(raw) ? raw.filter((item: { id?: string }) => item?.id !== product.id) : [];
+      if (nextLiked) {
+        list.unshift({
+          id: product.id,
+          name: product.name,
+          price: selectedVariant ? selectedVariant.price : product.price,
+          originalPrice: product.originalPrice || null,
+          imageUrl: productImages[0] || (product.imageUrl || product.image || '').replace(/^"+|"+$/g, ''),
+          category: product.category || '',
+        });
+      }
+      localStorage.setItem('lokstor_favorites', JSON.stringify(list));
     } catch {}
   };
 
@@ -625,7 +654,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
-              onClick={() => setLiked(!liked)}
+              onClick={handleToggleFavorite}
               className={`py-2.5 px-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer ${
                 liked
                   ? 'border-rose-500/60 text-rose-500 bg-rose-500/10'
