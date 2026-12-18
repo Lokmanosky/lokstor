@@ -1127,17 +1127,26 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
           const renderSection = (emoji: string | undefined, title: string, slug: string, prods: any[], showViewAll: boolean) => (
             <section key={slug} className="space-y-2 sm:space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 flex-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => showViewAll && selectTab(slug)}
+                  className={`flex items-center gap-2 flex-1 min-w-0 text-start group ${showViewAll ? 'cursor-pointer' : 'cursor-default'}`}
+                >
                   {emoji && <CategoryIcon value={emoji} sizeClass="w-4 h-4 sm:w-5 sm:h-5" withBadge />}
-                  <h2 className="text-xs sm:text-lg font-extrabold text-[var(--store-text)] tracking-tight leading-snug line-clamp-2">{localizeCategory(title)}</h2>
+                  <h2 className="text-xs sm:text-lg font-extrabold text-[var(--store-text)] tracking-tight leading-snug line-clamp-2 group-hover:text-[var(--store-primary)] transition-colors">{localizeCategory(title)}</h2>
                   <span className="hidden sm:inline text-xs text-[var(--store-text-muted)] bg-[var(--store-card)] border border-[var(--store-border)] rounded-full px-2 py-0.5 font-medium flex-shrink-0">
                     {prods.length} {t('store.productsCount')}
                   </span>
-                </div>
+                </button>
                 {showViewAll && (
-                  <button onClick={() => selectTab(slug)}
-                    className="text-[11px] sm:text-xs font-bold text-[var(--store-primary)] hover:underline flex-shrink-0 whitespace-nowrap transition-all">
-                    {t('store.viewSection')} {lang === 'ar' ? '←' : '→'}
+                  <button
+                    type="button"
+                    onClick={() => selectTab(slug)}
+                    aria-label={t('store.viewSection')}
+                    title={t('store.viewSection')}
+                    className="w-8 h-8 rounded-full border border-[var(--store-border)] bg-[var(--store-card)] text-[var(--store-primary)] hover:bg-[var(--store-primary)] hover:text-white flex items-center justify-center flex-shrink-0 transition-all shadow-2xs cursor-pointer active:scale-95 text-sm font-black"
+                  >
+                    {lang === 'ar' ? '←' : '→'}
                   </button>
                 )}
               </div>
