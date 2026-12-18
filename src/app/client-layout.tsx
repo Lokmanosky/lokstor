@@ -464,15 +464,15 @@ function NavBar() {
             <Menu className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--store-text)]" />
           </button>
 
-          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group flex-shrink-0 py-1.5 overflow-visible">
+          <Link href="/" className="flex items-center gap-2 sm:gap-3 group flex-shrink-0 py-1.5 overflow-visible">
             <img 
               src={s.logoImageUrl || '/logo-round.png'} 
               alt={s.storeName || 'logo'} 
-              className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover flex-shrink-0 brand-ball-bounce" 
+              className="w-10 h-10 sm:w-12 sm:h-12 rounded-full object-cover flex-shrink-0 brand-ball-bounce" 
             />
             <span
               dir="ltr"
-              className="font-black text-sm sm:text-base text-[var(--store-text)] uppercase whitespace-nowrap select-none inline-flex items-center overflow-visible py-1 brand-word-stretch"
+              className="font-black text-base sm:text-lg text-[var(--store-text)] uppercase whitespace-nowrap select-none inline-flex items-center overflow-visible py-1 brand-word-stretch"
               aria-label={s.storeName}
             >
               {(s.storeName || 'LOKSTOR').split('').map((ch, idx) => (
