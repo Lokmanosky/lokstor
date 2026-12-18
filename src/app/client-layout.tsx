@@ -1325,7 +1325,7 @@ function Footer() {
 function TelegramFloat() {
   const { t } = useTranslation();
   return (
-    <div className="fixed bottom-24 md:bottom-6 right-4 sm:right-6 z-30 flex items-center justify-center pointer-events-none">
+    <div className="fixed bottom-[calc(64px+env(safe-area-inset-bottom)+12px)] md:bottom-6 left-4 md:left-6 z-30 flex items-center justify-center pointer-events-none">
       <div className="absolute inset-0 bg-[#229ED9] rounded-full animate-ping opacity-75 pointer-events-none" />
       <a
         href="https://t.me/Loktech"
@@ -1333,7 +1333,7 @@ function TelegramFloat() {
         rel="noopener noreferrer"
         aria-label={t('footer.telegram')}
         title={t('footer.telegram')}
-        className="pointer-events-auto relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#229ED9] hover:bg-[#1b8bc2] text-white shadow-lg shadow-sky-500/30 hover:scale-105 active:scale-95 transition-all duration-200 group"
+        className="pointer-events-auto relative flex items-center justify-center w-11 h-11 rounded-full bg-[#229ED9] hover:bg-[#1b8bc2] text-white shadow-lg shadow-sky-500/30 hover:scale-105 active:scale-95 transition-all duration-200 group"
       >
         <svg
           className="w-5 h-5 sm:w-6 sm:h-6 text-white translate-x-[-1px] group-hover:rotate-12 transition-transform duration-200 pointer-events-none"

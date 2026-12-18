@@ -454,34 +454,28 @@ function BannersCarousel({ banners, children }: { banners: any[], children?: Rea
   if (!banners.length) return null;
 
   return (
-    <div className="relative w-full max-w-7xl mx-auto mb-0 sm:mt-4 rounded-none sm:rounded-2xl overflow-hidden shadow-2xl sm:aspect-[24/9] md:aspect-[28/9] bg-black">
+    <div className="relative w-full max-w-7xl mx-auto mb-0 sm:mt-3 rounded-none sm:rounded-2xl overflow-hidden shadow-xl sm:aspect-[26/9] md:aspect-[30/9] bg-[var(--store-card)]">
       {banners.map((b, i) => (
         <div 
           key={b.id} 
           className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${i === current ? 'opacity-100 z-10' : 'opacity-0 z-0'}`}
         >
-          {/* Blurred Background */}
-          <div 
-            className="absolute inset-0 bg-center bg-cover blur-2xl scale-125 opacity-50" 
-            style={{ backgroundImage: `url('${b.imageUrl}')` }}
-          />
-          {/* Main Image - Full uncropped view */}
           <Link href={b.link || '#'}>
             <img 
               src={b.imageUrl} 
               alt="Banner" 
-              className="absolute inset-0 w-full h-full object-contain drop-shadow-2xl" 
+              className="absolute inset-0 w-full h-full object-cover object-center" 
             />
           </Link>
         </div>
       ))}
       
-      {/* Dark Overlay for Text Readability */}
-      <div className="absolute inset-0 bg-black/60 z-20 pointer-events-none" />
+      {/* Gradient Overlay for Text Readability */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/50 to-black/60 z-20 pointer-events-none" />
 
-      {/* Children Content (Hero text) - Relative on mobile to expand parent dynamically! */}
+      {/* Children Content (Hero text) - Compact on mobile */}
       {children && (
-        <div className="relative sm:absolute sm:inset-0 z-30 flex items-center justify-center p-4 py-6 sm:py-4 w-full">
+        <div className="relative sm:absolute sm:inset-0 z-30 flex items-center justify-center px-3 py-4 sm:py-4 w-full">
           <div className="w-full text-center">
             {children}
           </div>
@@ -528,12 +522,12 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
   const [storeCategories, setStoreCategories] = useState<{id:string;name:string;slug:string;emoji?:string;sortOrder:number}[]>(initialCategories);
   const { t, lang, localizeCategory, formatCurrency } = useTranslation();
   const { heroPhrases } = useStoreSettings();
-  const heroBadge = heroPhrases?.badge || t('hero.badge');
-  const heroTitle1 = heroPhrases?.titleLine1 || `${t('hero.title1')} ${t('hero.title2')}`;
-  const heroTitle2 = heroPhrases?.titleLine2 || t('hero.title3');
-  const heroDesc = heroPhrases?.description || t('hero.desc');
-  const heroFeature1 = heroPhrases?.feature1 || t('feat.secure');
-  const heroFeature2 = heroPhrases?.feature2 || t('feat.support');
+  const heroBadge = heroPhrases?.badge ?? t('hero.badge');
+  const heroTitle1 = heroPhrases?.titleLine1 ?? `${t('hero.title1')} ${t('hero.title2')}`;
+  const heroTitle2 = heroPhrases?.titleLine2 ?? t('hero.title3');
+  const heroDesc = heroPhrases?.description ?? t('hero.desc');
+  const heroFeature1 = heroPhrases?.feature1 ?? t('feat.secure');
+  const heroFeature2 = heroPhrases?.feature2 ?? t('feat.support');
 
   const promoEnabled = heroPhrases?.promoBannerEnabled !== false;
   const promoIcon = heroPhrases?.promoBannerIcon ?? DEFAULT_HERO_PHRASES.promoBannerIcon ?? '💳';
@@ -724,35 +718,51 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
       {/* 1. Hero Section / Banners */}
       {banners.length > 0 ? (
         <BannersCarousel banners={banners}>
-          <div className="max-w-4xl mx-auto text-center space-y-2.5 sm:space-y-2.5 md:space-y-3.5 pointer-events-none drop-shadow-lg scale-90 sm:scale-100">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/20 text-xs font-medium text-white/90 bg-black/40 backdrop-blur-md shadow-sm">
-              <span>{heroBadge}</span>
-            </div>
+          <div className="max-w-4xl mx-auto text-center space-y-1.5 sm:space-y-2 md:space-y-3 pointer-events-none drop-shadow-lg">
+            {heroBadge && (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-white/20 text-[11px] font-medium text-white/90 bg-black/45 backdrop-blur-md shadow-sm">
+                <span>{heroBadge}</span>
+              </div>
+            )}
             
-            <h1 className="text-xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-snug">
-              <span className="block whitespace-nowrap sm:whitespace-normal">
-                {renderHeroTitle1(heroTitle1, false)}
-              </span>
-              <span className="block mt-0.5 sm:mt-1 whitespace-nowrap sm:whitespace-normal">
-                {heroTitle2}
-              </span>
-            </h1>
+            {(heroTitle1 || heroTitle2) && (
+              <h1 className="text-lg sm:text-3xl md:text-4xl font-black text-white tracking-tight leading-snug">
+                {heroTitle1 && (
+                  <span className="block whitespace-nowrap sm:whitespace-normal">
+                    {renderHeroTitle1(heroTitle1, false)}
+                  </span>
+                )}
+                {heroTitle2 && (
+                  <span className="block mt-0.5 whitespace-nowrap sm:whitespace-normal">
+                    {heroTitle2}
+                  </span>
+                )}
+              </h1>
+            )}
             
-            <p className="text-xs sm:text-base md:text-lg text-white/80 max-w-xl sm:max-w-2xl mx-auto font-medium leading-relaxed">
-              {heroDesc}
-            </p>
+            {heroDesc && (
+              <p className="text-[11px] sm:text-sm md:text-base text-white/85 max-w-xl sm:max-w-2xl mx-auto font-medium leading-relaxed line-clamp-2">
+                {heroDesc}
+              </p>
+            )}
             
             {/* Feature Badges */}
-            <div className="pt-0 sm:pt-1 flex flex-wrap justify-center gap-4 sm:gap-6 text-sm sm:text-base text-white/90 font-bold drop-shadow-md">
-              <div className="flex items-center gap-2 text-[#00e676]">
-                <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
-                <span>{heroFeature1}</span>
+            {(heroFeature1 || heroFeature2) && (
+              <div className="pt-0 flex flex-wrap justify-center gap-3 sm:gap-5 text-xs sm:text-sm text-white/90 font-bold drop-shadow-md">
+                {heroFeature1 && (
+                  <div className="flex items-center gap-2 text-[#00e676]">
+                    <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
+                    <span>{heroFeature1}</span>
+                  </div>
+                )}
+                {heroFeature2 && (
+                  <div className="flex items-center gap-2 text-[#818cf8]">
+                    <Headphones className="w-4 h-4 sm:w-5 sm:h-5" />
+                    <span>{heroFeature2}</span>
+                  </div>
+                )}
               </div>
-              <div className="flex items-center gap-2 text-[#818cf8]">
-                <Headphones className="w-4 h-4 sm:w-5 sm:h-5" />
-                <span>{heroFeature2}</span>
-              </div>
-            </div>
+            )}
 
             {/* Dedicated RedotPay Promo Banner Button (Visible on Mobile & Desktop) */}
             {promoEnabled && promoText && (
@@ -771,34 +781,50 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
       ) : (
         <section className="pt-3 pb-2.5 px-4 border-b border-[var(--store-border)]">
           <div className="max-w-4xl mx-auto text-center space-y-1.5 sm:space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-[var(--store-border)] text-[11px] font-medium text-[var(--store-text-muted)] bg-[var(--store-card)] shadow-xs">
-              <span>{heroBadge}</span>
-            </div>
+            {heroBadge && (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-[var(--store-border)] text-[11px] font-medium text-[var(--store-text-muted)] bg-[var(--store-card)] shadow-xs">
+                <span>{heroBadge}</span>
+              </div>
+            )}
             
-            <h1 className="text-xl sm:text-3xl font-black text-[var(--store-text)] tracking-tight leading-snug">
-              <span className="block whitespace-nowrap sm:whitespace-normal">
-                {renderHeroTitle1(heroTitle1, true)}
-              </span>
-              <span className="block mt-0.5 sm:mt-1 whitespace-nowrap sm:whitespace-normal">
-                {heroTitle2}
-              </span>
-            </h1>
+            {(heroTitle1 || heroTitle2) && (
+              <h1 className="text-xl sm:text-3xl font-black text-[var(--store-text)] tracking-tight leading-snug">
+                {heroTitle1 && (
+                  <span className="block whitespace-nowrap sm:whitespace-normal">
+                    {renderHeroTitle1(heroTitle1, true)}
+                  </span>
+                )}
+                {heroTitle2 && (
+                  <span className="block mt-0.5 sm:mt-1 whitespace-nowrap sm:whitespace-normal">
+                    {heroTitle2}
+                  </span>
+                )}
+              </h1>
+            )}
             
-            <p className="text-xs sm:text-sm text-[var(--store-text-muted)] max-w-xl mx-auto font-medium leading-normal">
-              {heroDesc}
-            </p>
+            {heroDesc && (
+              <p className="text-xs sm:text-sm text-[var(--store-text-muted)] max-w-xl mx-auto font-medium leading-normal">
+                {heroDesc}
+              </p>
+            )}
             
             {/* Feature Badges */}
-            <div className="pt-0.5 flex flex-wrap justify-center gap-3 sm:gap-5 text-xs text-[var(--store-text-muted)] font-bold">
-              <div className="flex items-center gap-1.5 text-[#00c853]">
-                <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                <span>{heroFeature1}</span>
+            {(heroFeature1 || heroFeature2) && (
+              <div className="pt-0.5 flex flex-wrap justify-center gap-3 sm:gap-5 text-xs text-[var(--store-text-muted)] font-bold">
+                {heroFeature1 && (
+                  <div className="flex items-center gap-1.5 text-[#00c853]">
+                    <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <span>{heroFeature1}</span>
+                  </div>
+                )}
+                {heroFeature2 && (
+                  <div className="flex items-center gap-1.5 text-[#6366f1]">
+                    <Headphones className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <span>{heroFeature2}</span>
+                  </div>
+                )}
               </div>
-              <div className="flex items-center gap-1.5 text-[#6366f1]">
-                <Headphones className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                <span>{heroFeature2}</span>
-              </div>
-            </div>
+            )}
 
             {/* Dedicated RedotPay Promo Banner Button */}
             {promoEnabled && promoText && (
@@ -817,12 +843,12 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
       )}
 
       {/* 2. Products Section */}
-      <section id="products-section" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-3 sm:mt-4 space-y-3 sm:space-y-4">
+      <section id="products-section" className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 mt-2 sm:mt-4 space-y-2 sm:space-y-4">
         
         {/* Filter Bar & Live Search — Modern Pill Style matching reference */}
-        <div className="space-y-2.5">
-          {/* 1. Full-Width Rounded Pill Search Bar */}
-          <div className="relative w-full">
+        <div className="space-y-1.5">
+          {/* 1. Full-Width Rounded Pill Search Bar (Desktop only) */}
+          <div className="relative w-full hidden md:block">
             <div className="relative flex items-center w-full bg-slate-50 dark:bg-[var(--surface)] border border-slate-200/90 dark:border-[var(--border)] rounded-full shadow-xs transition-all focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)] px-3.5 sm:px-4 py-2 sm:py-2.5">
               <Search className="w-5 h-5 text-slate-400 dark:text-slate-500 shrink-0 select-none" />
               <input 
@@ -866,7 +892,15 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
           </div>
 
           {/* 2. Category Pills Row with Hidden Scrollbar */}
-          <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 -mx-2.5 px-2.5 sm:mx-0 sm:px-0">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('open-mobile-search'))}
+              aria-label={t('nav.search')}
+              className="md:hidden w-10 h-10 rounded-full bg-white dark:bg-[#131417] border border-slate-200/90 dark:border-slate-800 text-[var(--store-text)] flex items-center justify-center shrink-0 shadow-xs active:scale-95 transition-all cursor-pointer"
+            >
+              <Search className="w-4 h-4" />
+            </button>
             <button 
               onClick={() => selectTab('all')}
               className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
@@ -1091,25 +1125,25 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
 
           // ── Section renderer ───────────────────────────────────────────────
           const renderSection = (emoji: string | undefined, title: string, slug: string, prods: any[], showViewAll: boolean) => (
-            <section key={slug} className="space-y-2.5 sm:space-y-3">
-              <div className="flex items-center gap-3">
+            <section key={slug} className="space-y-2 sm:space-y-3">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-1 min-w-0">
                   {emoji && <CategoryIcon value={emoji} sizeClass="w-4 h-4 sm:w-5 sm:h-5" withBadge />}
-                  <h2 className="text-lg sm:text-xl font-black text-[var(--store-text)] tracking-tight">{localizeCategory(title)}</h2>
+                  <h2 className="text-xs sm:text-lg font-extrabold text-[var(--store-text)] tracking-tight leading-snug line-clamp-2">{localizeCategory(title)}</h2>
                   <span className="hidden sm:inline text-xs text-[var(--store-text-muted)] bg-[var(--store-card)] border border-[var(--store-border)] rounded-full px-2 py-0.5 font-medium flex-shrink-0">
                     {prods.length} {t('store.productsCount')}
                   </span>
                 </div>
                 {showViewAll && (
                   <button onClick={() => selectTab(slug)}
-                    className="text-xs font-bold text-[var(--store-primary)] hover:underline flex-shrink-0 whitespace-nowrap transition-all">
+                    className="text-[11px] sm:text-xs font-bold text-[var(--store-primary)] hover:underline flex-shrink-0 whitespace-nowrap transition-all">
                     {t('store.viewSection')} {lang === 'ar' ? '←' : '→'}
                   </button>
                 )}
               </div>
               {/* Divider */}
               <div className="h-px bg-gradient-to-l from-transparent via-[var(--store-border)] to-transparent" />
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4">
                 {prods.map(p => renderCard(p))}
               </div>
             </section>

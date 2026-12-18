@@ -50,6 +50,13 @@ export function MobileBottomNav() {
     setSearchModalOpen(false);
   }, [pathname]);
 
+  // Allow homepage mobile search button to open this same modal
+  useEffect(() => {
+    const handleOpenSearch = () => setSearchModalOpen(true);
+    window.addEventListener('open-mobile-search', handleOpenSearch);
+    return () => window.removeEventListener('open-mobile-search', handleOpenSearch);
+  }, []);
+
   if (isAdmin) return null;
 
   const isHome = pathname === '/';

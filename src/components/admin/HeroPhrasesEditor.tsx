@@ -18,16 +18,16 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
   const currentSettings = useStoreSettings();
   
   const [phrases, setPhrases] = useState<HeroPhrasesConfig>(() => ({
-    badge: currentSettings.heroPhrases?.badge || DEFAULT_HERO_PHRASES.badge,
-    titleLine1: currentSettings.heroPhrases?.titleLine1 || DEFAULT_HERO_PHRASES.titleLine1,
-    titleLine2: currentSettings.heroPhrases?.titleLine2 || DEFAULT_HERO_PHRASES.titleLine2,
-    description: currentSettings.heroPhrases?.description || DEFAULT_HERO_PHRASES.description,
-    feature1: currentSettings.heroPhrases?.feature1 || DEFAULT_HERO_PHRASES.feature1,
-    feature2: currentSettings.heroPhrases?.feature2 || DEFAULT_HERO_PHRASES.feature2,
+    badge: currentSettings.heroPhrases?.badge ?? DEFAULT_HERO_PHRASES.badge,
+    titleLine1: currentSettings.heroPhrases?.titleLine1 ?? DEFAULT_HERO_PHRASES.titleLine1,
+    titleLine2: currentSettings.heroPhrases?.titleLine2 ?? DEFAULT_HERO_PHRASES.titleLine2,
+    description: currentSettings.heroPhrases?.description ?? DEFAULT_HERO_PHRASES.description,
+    feature1: currentSettings.heroPhrases?.feature1 ?? DEFAULT_HERO_PHRASES.feature1,
+    feature2: currentSettings.heroPhrases?.feature2 ?? DEFAULT_HERO_PHRASES.feature2,
     promoBannerEnabled: currentSettings.heroPhrases?.promoBannerEnabled !== false,
     promoBannerIcon: currentSettings.heroPhrases?.promoBannerIcon ?? DEFAULT_HERO_PHRASES.promoBannerIcon,
-    promoBannerText: currentSettings.heroPhrases?.promoBannerText || DEFAULT_HERO_PHRASES.promoBannerText,
-    promoBannerHref: currentSettings.heroPhrases?.promoBannerHref || DEFAULT_HERO_PHRASES.promoBannerHref,
+    promoBannerText: currentSettings.heroPhrases?.promoBannerText ?? DEFAULT_HERO_PHRASES.promoBannerText,
+    promoBannerHref: currentSettings.heroPhrases?.promoBannerHref ?? DEFAULT_HERO_PHRASES.promoBannerHref,
   }));
 
   const [saving, setSaving] = useState(false);
@@ -36,16 +36,16 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
   useEffect(() => {
     if (currentSettings.heroPhrases) {
       setPhrases({
-        badge: currentSettings.heroPhrases.badge || DEFAULT_HERO_PHRASES.badge,
-        titleLine1: currentSettings.heroPhrases.titleLine1 || DEFAULT_HERO_PHRASES.titleLine1,
-        titleLine2: currentSettings.heroPhrases.titleLine2 || DEFAULT_HERO_PHRASES.titleLine2,
-        description: currentSettings.heroPhrases.description || DEFAULT_HERO_PHRASES.description,
-        feature1: currentSettings.heroPhrases.feature1 || DEFAULT_HERO_PHRASES.feature1,
-        feature2: currentSettings.heroPhrases.feature2 || DEFAULT_HERO_PHRASES.feature2,
+        badge: currentSettings.heroPhrases.badge ?? DEFAULT_HERO_PHRASES.badge,
+        titleLine1: currentSettings.heroPhrases.titleLine1 ?? DEFAULT_HERO_PHRASES.titleLine1,
+        titleLine2: currentSettings.heroPhrases.titleLine2 ?? DEFAULT_HERO_PHRASES.titleLine2,
+        description: currentSettings.heroPhrases.description ?? DEFAULT_HERO_PHRASES.description,
+        feature1: currentSettings.heroPhrases.feature1 ?? DEFAULT_HERO_PHRASES.feature1,
+        feature2: currentSettings.heroPhrases.feature2 ?? DEFAULT_HERO_PHRASES.feature2,
         promoBannerEnabled: currentSettings.heroPhrases.promoBannerEnabled !== false,
         promoBannerIcon: currentSettings.heroPhrases.promoBannerIcon ?? DEFAULT_HERO_PHRASES.promoBannerIcon,
-        promoBannerText: currentSettings.heroPhrases.promoBannerText || DEFAULT_HERO_PHRASES.promoBannerText,
-        promoBannerHref: currentSettings.heroPhrases.promoBannerHref || DEFAULT_HERO_PHRASES.promoBannerHref,
+        promoBannerText: currentSettings.heroPhrases.promoBannerText ?? DEFAULT_HERO_PHRASES.promoBannerText,
+        promoBannerHref: currentSettings.heroPhrases.promoBannerHref ?? DEFAULT_HERO_PHRASES.promoBannerHref,
       });
     }
   }, [currentSettings.heroPhrases]);
