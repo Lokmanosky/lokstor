@@ -310,7 +310,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
     const finalPrice = selectedVariant ? selectedVariant.price : product.price;
     const finalName = selectedVariant ? `${product.name} (${selectedVariant.name})` : product.name;
     addToCart({
-      id: product.id,
+      id: selectedVariant ? `${product.id}_${selectedVariant.id}` : product.id,
       name: finalName,
       price: finalPrice,
       imageUrl: (product.imageUrl || product.image || '').replace(/^"+|"+$/g, ''),

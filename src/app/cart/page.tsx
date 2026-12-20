@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n-context';
@@ -10,6 +11,7 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, orderBy } from 'firebase/firestore';
 
 export default function CartPage() {
+  const router = useRouter();
   const { items, removeFromCart, totalItems, totalPrice } = useCart();
   const { user } = useAuth();
   const { t, lang, formatCurrency } = useTranslation();
@@ -217,7 +219,18 @@ export default function CartPage() {
             </div>
 
             <button 
+              type="button"
               disabled={items.length === 0}
+              onClick={() => {
+                if (items.length === 0) return;
+                const firstItem = items[0];
+                const [rawId, ...rest] = firstItem.id.split('_');
+                const variantId = rest.join('_');
+                const targetUrl = variantId
+                  ? `/checkout/${rawId}?variant=${encodeURIComponent(variantId)}`
+                  : `/checkout/${rawId}`;
+                router.push(targetUrl);
+              }}
               className="w-full py-3.5 bg-[var(--store-primary)] text-white font-bold rounded-lg hover:brightness-110 transition-all flex items-center justify-center gap-2 shadow-lg shadow-[var(--store-primary)]/20 disabled:opacity-50 disabled:shadow-none cursor-pointer"
             >
               <CreditCard className="w-5 h-5" />
