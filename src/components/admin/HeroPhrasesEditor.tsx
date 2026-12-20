@@ -36,6 +36,10 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
     promoStyle: currentSettings.heroPhrases?.promoStyle ?? DEFAULT_HERO_PHRASES.promoStyle ?? 'dark',
     promoFontScale: currentSettings.heroPhrases?.promoFontScale ?? 100,
     promoPadScale: currentSettings.heroPhrases?.promoPadScale ?? 100,
+    badgeFontScale: currentSettings.heroPhrases?.badgeFontScale ?? 100,
+    titleFontScale: currentSettings.heroPhrases?.titleFontScale ?? 100,
+    descFontScale: currentSettings.heroPhrases?.descFontScale ?? 100,
+    featuresFontScale: currentSettings.heroPhrases?.featuresFontScale ?? 100,
   }));
 
   const [saving, setSaving] = useState(false);
@@ -75,6 +79,10 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
         promoStyle: currentSettings.heroPhrases.promoStyle ?? DEFAULT_HERO_PHRASES.promoStyle ?? 'dark',
         promoFontScale: currentSettings.heroPhrases.promoFontScale ?? 100,
         promoPadScale: currentSettings.heroPhrases.promoPadScale ?? 100,
+        badgeFontScale: currentSettings.heroPhrases.badgeFontScale ?? 100,
+        titleFontScale: currentSettings.heroPhrases.titleFontScale ?? 100,
+        descFontScale: currentSettings.heroPhrases.descFontScale ?? 100,
+        featuresFontScale: currentSettings.heroPhrases.featuresFontScale ?? 100,
       });
     }
   }, [currentSettings.heroPhrases]);
@@ -106,6 +114,10 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
           promoStyle: phrases.promoStyle || 'dark',
           promoFontScale: phrases.promoFontScale ?? 100,
           promoPadScale: phrases.promoPadScale ?? 100,
+          badgeFontScale: phrases.badgeFontScale ?? 100,
+          titleFontScale: phrases.titleFontScale ?? 100,
+          descFontScale: phrases.descFontScale ?? 100,
+          featuresFontScale: phrases.featuresFontScale ?? 100,
         }
       });
 
@@ -497,6 +509,35 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
             </div>
         </div>
 
+        {/* Text Font Size Sliders */}
+        <div className="p-4 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg)] space-y-3">
+          <div className="text-xs font-bold text-[var(--admin-text)]">أحجام النصوص في البانر (متجاوبة تلقائياً):</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {[
+              { key: 'badgeFontScale' as const, label: 'حجم الشارة العلوية' },
+              { key: 'titleFontScale' as const, label: 'حجم العنوان الرئيسي' },
+              { key: 'descFontScale' as const, label: 'حجم الوصف والفقرة' },
+              { key: 'featuresFontScale' as const, label: 'حجم شارات المميزات' },
+            ].map((item) => (
+              <div key={item.key} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-bold text-[var(--admin-text)]">
+                  <span>{item.label}:</span>
+                  <span className="font-mono text-emerald-500">{phrases[item.key] ?? 100}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={60}
+                  max={160}
+                  step={5}
+                  value={phrases[item.key] ?? 100}
+                  onChange={(e) => setPhrases((p) => ({ ...p, [item.key]: Number(e.target.value) }))}
+                  className="w-full accent-emerald-500 cursor-pointer"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* Text Colors Picker */}
         <div className="p-4 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg)] grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-2">
@@ -591,7 +632,10 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
               {/* Text Column (Right in RTL) */}
               <div className="relative z-10 flex-1 min-w-0 space-y-1.5 sm:space-y-2.5 text-start">
                 {phrases.badge && (
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-white/25 text-xs font-semibold text-white bg-black/25 backdrop-blur-sm max-w-full truncate">
+                  <div
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-white/25 font-semibold text-white bg-black/25 backdrop-blur-sm max-w-full truncate"
+                    style={{ fontSize: `calc(clamp(8.5px, 1.2vw, 12px) * ${(phrases.badgeFontScale ?? 100) / 100})` }}
+                  >
                     <span className="truncate">{phrases.badge}</span>
                   </div>
                 )}
@@ -601,14 +645,13 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
                     className="font-black tracking-tight"
                     style={{
                       color: phrases.titleColor || '#FFFFFF',
-                      fontSize: 'clamp(14px, 2.6vw, 28px)',
+                      fontSize: `calc(clamp(14px, 2.6vw, 28px) * ${(phrases.titleFontScale ?? 100) / 100})`,
                       lineHeight: 1.3,
                       textShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
                     }}
                   >
-                    {phrases.titleLine1 && <span>{phrases.titleLine1}</span>}
-                    {phrases.titleLine1 && phrases.titleLine2 ? ' ' : ''}
-                    {phrases.titleLine2 && <span>{phrases.titleLine2}</span>}
+                    {phrases.titleLine1 && <span className="block">{phrases.titleLine1}</span>}
+                    {phrases.titleLine2 && <span className="block">{phrases.titleLine2}</span>}
                   </h3>
                 )}
 
@@ -617,7 +660,7 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
                     className="font-medium max-w-xl leading-snug"
                     style={{
                       color: phrases.descColor || '#F8FAFC',
-                      fontSize: 'clamp(11px, 1.5vw, 14px)',
+                      fontSize: `calc(clamp(11px, 1.5vw, 14px) * ${(phrases.descFontScale ?? 100) / 100})`,
                       textShadow: '0 1px 4px rgba(0, 0, 0, 0.22)',
                     }}
                   >
@@ -626,7 +669,10 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
                 )}
 
                 {(phrases.feature1 || phrases.feature2) && (
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-white">
+                  <div
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 font-bold text-white"
+                    style={{ fontSize: `calc(clamp(10px, 1.2vw, 13px) * ${(phrases.featuresFontScale ?? 100) / 100})` }}
+                  >
                     {phrases.feature1 && (
                       <div className="inline-flex items-center gap-1.5 max-w-full truncate">
                         <ShieldCheck className="w-4 h-4 text-emerald-200 shrink-0" />

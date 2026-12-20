@@ -527,7 +527,7 @@ function HeroSection({
   );
 }
 
-function HomePageContent({ initialProducts, initialCategories, initialBanners }: { initialProducts: any[], initialCategories: any[], initialBanners: any[] }) {
+function HomePageContent({ initialProducts, initialCategories, initialBanners, initialHeroPhrases }: { initialProducts: any[], initialCategories: any[], initialBanners: any[], initialHeroPhrases?: any }) {
   const searchParams = useSearchParams();
   const initialTab = searchParams.get('tab') || 'all';
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -573,7 +573,10 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
   const [loading, setLoading] = useState(initialProducts.length === 0);
   const [storeCategories, setStoreCategories] = useState<{id:string;name:string;slug:string;emoji?:string;sortOrder:number}[]>(initialCategories);
   const { t, lang, localizeCategory, formatCurrency } = useTranslation();
-  const { heroPhrases } = useStoreSettings();
+  const storeSettings = useStoreSettings();
+  const heroPhrases = storeSettings.isLoaded
+    ? storeSettings.heroPhrases
+    : (initialHeroPhrases ?? storeSettings.heroPhrases);
   const heroBadge = heroPhrases?.badge ?? t('hero.badge');
   const heroTitle1 = heroPhrases?.titleLine1 ?? `${t('hero.title1')} ${t('hero.title2')}`;
   const heroTitle2 = heroPhrases?.titleLine2 ?? t('hero.title3');
@@ -789,7 +792,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
           {heroBadge && (
             <div
               className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-3 sm:py-1 rounded-full border border-white/25 font-semibold text-white bg-black/25 backdrop-blur-sm max-w-full truncate"
-              style={{ fontSize: 'clamp(8.5px, 1.9vw, 12px)' }}
+              style={{ fontSize: `calc(clamp(8.5px, 1.9vw, 12px) * ${(heroPhrases?.badgeFontScale ?? 100) / 100})` }}
             >
               <span className="truncate">{heroBadge}</span>
             </div>
@@ -800,14 +803,13 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
               className="font-black tracking-tight"
               style={{
                 color: heroTitleColor,
-                fontSize: 'clamp(14px, 3.6vw, 38px)',
+                fontSize: `calc(clamp(14px, 3.6vw, 38px) * ${(heroPhrases?.titleFontScale ?? 100) / 100})`,
                 lineHeight: 1.3,
                 textShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
               }}
             >
-              {heroTitle1 && <span>{heroTitle1}</span>}
-              {heroTitle1 && heroTitle2 ? ' ' : ''}
-              {heroTitle2 && <span>{heroTitle2}</span>}
+              {heroTitle1 && <span className="block">{heroTitle1}</span>}
+              {heroTitle2 && <span className="block">{heroTitle2}</span>}
             </h1>
           )}
 
@@ -816,7 +818,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
               className="font-medium max-w-xl leading-snug"
               style={{
                 color: heroDescColor,
-                fontSize: 'clamp(10px, 2vw, 15px)',
+                fontSize: `calc(clamp(10px, 2vw, 15px) * ${(heroPhrases?.descFontScale ?? 100) / 100})`,
                 textShadow: '0 1px 4px rgba(0, 0, 0, 0.22)',
               }}
             >
@@ -825,7 +827,10 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
           )}
 
           {(heroFeature1 || heroFeature2) && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-white font-bold">
+            <div
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 text-white font-bold"
+              style={{ fontSize: `calc(clamp(10px, 1.8vw, 14px) * ${(heroPhrases?.featuresFontScale ?? 100) / 100})` }}
+            >
               {heroFeature1 && (
                 <div className="inline-flex items-center gap-1.5 max-w-full truncate">
                   <ShieldCheck className="w-4 h-4 text-emerald-200 shrink-0" />
@@ -1340,10 +1345,10 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
 }
 
 
-export default function HomePageClient({ initialProducts, initialCategories, initialBanners }: { initialProducts: any[], initialCategories: any[], initialBanners: any[] }) {
+export default function HomePageClient({ initialProducts, initialCategories, initialBanners, initialHeroPhrases }: { initialProducts: any[], initialCategories: any[], initialBanners: any[], initialHeroPhrases?: any }) {
   return (
     <Suspense fallback={<div className="min-h-screen"></div>}>
-      <HomePageContent initialProducts={initialProducts} initialCategories={initialCategories} initialBanners={initialBanners} />
+      <HomePageContent initialProducts={initialProducts} initialCategories={initialCategories} initialBanners={initialBanners} initialHeroPhrases={initialHeroPhrases} />
     </Suspense>
   );
 }

@@ -35,6 +35,10 @@ export interface HeroPhrasesConfig {
   promoStyle?: 'dark' | 'gradient' | 'gold' | 'white' | 'glass';
   promoFontScale?: number;
   promoPadScale?: number;
+  badgeFontScale?: number;
+  titleFontScale?: number;
+  descFontScale?: number;
+  featuresFontScale?: number;
 }
 
 export const DEFAULT_HERO_PHRASES: HeroPhrasesConfig = {
@@ -54,6 +58,10 @@ export const DEFAULT_HERO_PHRASES: HeroPhrasesConfig = {
   promoStyle: 'dark',
   promoFontScale: 100,
   promoPadScale: 100,
+  badgeFontScale: 100,
+  titleFontScale: 100,
+  descFontScale: 100,
+  featuresFontScale: 100,
 };
 
 export interface StoreSettings {
@@ -124,24 +132,21 @@ const defaultSettings: StoreSettings = {
 const StoreSettingsContext = createContext<StoreSettings>(defaultSettings);
 
 export function StoreSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<StoreSettings>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = localStorage.getItem('lokstor_cached_store_settings');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          return {
-            ...defaultSettings,
-            ...parsed,
-            isLoaded: true
-          };
-        }
-      } catch {}
-    }
-    return { ...defaultSettings, isLoaded: false };
-  });
+  const [settings, setSettings] = useState<StoreSettings>({ ...defaultSettings, isLoaded: false });
 
   useEffect(() => {
+    try {
+      const cached = localStorage.getItem('lokstor_cached_store_settings');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        setSettings(prev => ({
+          ...prev,
+          ...parsed,
+          isLoaded: true,
+        }));
+      }
+    } catch {}
+
     // Listen for local immediate updates within the same window
     const handleLocalUpdate = (e: any) => {
       if (e.detail) {

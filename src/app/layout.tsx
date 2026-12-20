@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import { Cairo } from 'next/font/google';
 import './globals.css';
 
@@ -60,32 +61,26 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ar" dir="rtl" className={`h-full ${cairo.variable}`} suppressHydrationWarning>
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              try {
-                var savedTheme = localStorage.getItem('store-theme');
-                if (savedTheme === 'dark') {
-                  document.documentElement.classList.add('dark');
-                } else if (savedTheme === 'light') {
-                  document.documentElement.classList.remove('dark');
-                } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                  document.documentElement.classList.add('dark');
-                } else {
-                  document.documentElement.classList.remove('dark');
-                }
-                var savedLang = localStorage.getItem('lokstor_lang');
-                if (savedLang) {
-                  document.documentElement.lang = savedLang;
-                  document.documentElement.dir = savedLang === 'ar' ? 'rtl' : 'ltr';
-                }
-              } catch (e) {}
-            `,
-          }}
-        />
-      </head>
       <body className="min-h-full flex flex-col bg-[var(--store-bg)] text-[var(--store-text)] antialiased selection:bg-emerald-500 selection:text-white transition-colors duration-200">
+        <Script id="lokstor-theme-lang-init" strategy="beforeInteractive">{`
+          try {
+            var savedTheme = localStorage.getItem('store-theme');
+            if (savedTheme === 'dark') {
+              document.documentElement.classList.add('dark');
+            } else if (savedTheme === 'light') {
+              document.documentElement.classList.remove('dark');
+            } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+              document.documentElement.classList.add('dark');
+            } else {
+              document.documentElement.classList.remove('dark');
+            }
+            var savedLang = localStorage.getItem('lokstor_lang');
+            if (savedLang) {
+              document.documentElement.lang = savedLang;
+              document.documentElement.dir = savedLang === 'ar' ? 'rtl' : 'ltr';
+            }
+          } catch (e) {}
+        `}</Script>
         <DevToolsGuard />
         <I18nProvider>
           <AuthProvider>

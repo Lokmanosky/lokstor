@@ -13,14 +13,21 @@ async function fetchFromFirestore() {
   let products: any[] = [];
   let categories: any[] = [];
   let banners: any[] = [];
+  let heroPhrases: any = null;
 
   if (adminDb) {
     try {
-      const [pSnap, cSnap, bSnap] = await Promise.all([
+      const [pSnap, cSnap, bSnap, sSnap] = await Promise.all([
         adminDb.collection('products').orderBy('createdAt', 'desc').get(),
         adminDb.collection('storeCategories').get(),
-        adminDb.collection('storeBanners').get()
+        adminDb.collection('storeBanners').get(),
+        adminDb.collection('settings').doc('store').get()
       ]);
+
+      if (sSnap.exists) {
+        const sData = sSnap.data();
+        if (sData?.heroPhrases) heroPhrases = sData.heroPhrases;
+      }
 
       pSnap.docs.forEach((d: any) => {
         const data = d.data();
@@ -53,7 +60,8 @@ async function fetchFromFirestore() {
   return {
     products: JSON.parse(JSON.stringify(products)),
     categories: JSON.parse(JSON.stringify(categories)),
-    banners: JSON.parse(JSON.stringify(banners))
+    banners: JSON.parse(JSON.stringify(banners)),
+    heroPhrases: heroPhrases ? JSON.parse(JSON.stringify(heroPhrases)) : null,
   };
 }
 
@@ -65,6 +73,7 @@ export default async function Page() {
       initialProducts={data.products} 
       initialCategories={data.categories} 
       initialBanners={data.banners} 
+      initialHeroPhrases={data.heroPhrases}
     />
   );
 }
