@@ -253,11 +253,26 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
 
         {/* 1. Badge (الشارة العلوية) */}
         <div className="space-y-1.5">
-          <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>1. الشارة الترويجية العلوية (Badge)</span>
-            <span className="text-[11px] font-normal text-[var(--admin-text-muted)]">(الإطار البيضاوي أعلى العنوان)</span>
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span>1. الشارة الترويجية العلوية (Badge)</span>
+              <span className="text-[11px] font-normal text-[var(--admin-text-muted)]">(الإطار البيضاوي أعلى العنوان)</span>
+            </label>
+            <div className="flex items-center gap-2 text-[11px] font-bold text-[var(--admin-text-muted)]">
+              <span>الحجم:</span>
+              <input
+                type="range"
+                min={60}
+                max={160}
+                step={5}
+                value={phrases.badgeFontScale ?? 100}
+                onChange={(e) => setPhrases((p) => ({ ...p, badgeFontScale: Number(e.target.value) }))}
+                className="w-24 accent-emerald-500 cursor-pointer"
+              />
+              <span className="font-mono text-emerald-500 w-9 text-left">{phrases.badgeFontScale ?? 100}%</span>
+            </div>
+          </div>
           <div className="relative">
             <input
               type="text"
@@ -270,48 +285,75 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
         </div>
 
         {/* 2 & 3. Title Lines (سطرا العنوان) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-              <Type className="w-4 h-4 text-emerald-500" />
-              <span>2. العنوان الرئيسي - السطر الأول</span>
-            </label>
-            <input
-              type="text"
-              value={phrases.titleLine1 || ''}
-              onChange={(e) => setPhrases(p => ({ ...p, titleLine1: e.target.value }))}
-              placeholder="مثال: أفضل المنتجات الرقمية"
-              className={inputCls}
-            />
-            <p className="text-[11px] text-[var(--admin-text-muted)]">
-              💡 الكلمة الأولى تظهر بلون أبيض، وبقية الكلمات تتلون بالأخضر المميز للمتجر.
-            </p>
-          </div>
+        <div className="space-y-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+                <Type className="w-4 h-4 text-emerald-500" />
+                <span>2. العنوان الرئيسي - السطر الأول</span>
+              </label>
+              <input
+                type="text"
+                value={phrases.titleLine1 || ''}
+                onChange={(e) => setPhrases(p => ({ ...p, titleLine1: e.target.value }))}
+                placeholder="مثال: أفضل المنتجات الرقمية"
+                className={inputCls}
+              />
+            </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-              <Type className="w-4 h-4 text-emerald-500" />
-              <span>3. العنوان الرئيسي - السطر الثاني</span>
-            </label>
-            <input
-              type="text"
-              value={phrases.titleLine2 || ''}
-              onChange={(e) => setPhrases(p => ({ ...p, titleLine2: e.target.value }))}
-              placeholder="مثال: بدفع إلكتروني آمن"
-              className={inputCls}
-            />
-            <p className="text-[11px] text-[var(--admin-text-muted)]">
-              💡 يظهر في سطر مستقل وثابت على الهاتف لراحة القراءة.
-            </p>
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+                <Type className="w-4 h-4 text-emerald-500" />
+                <span>3. العنوان الرئيسي - السطر الثاني</span>
+              </label>
+              <input
+                type="text"
+                value={phrases.titleLine2 || ''}
+                onChange={(e) => setPhrases(p => ({ ...p, titleLine2: e.target.value }))}
+                placeholder="مثال: بدفع إلكتروني آمن"
+                className={inputCls}
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--admin-text-muted)]">
+            <span>💡 يظهر كل سطر مستقلاً، مع تكيف تلقائي حسب حجم الشاشة.</span>
+            <div className="flex items-center gap-2 font-bold">
+              <span>حجم خط العنوان:</span>
+              <input
+                type="range"
+                min={60}
+                max={160}
+                step={5}
+                value={phrases.titleFontScale ?? 100}
+                onChange={(e) => setPhrases((p) => ({ ...p, titleFontScale: Number(e.target.value) }))}
+                className="w-28 accent-emerald-500 cursor-pointer"
+              />
+              <span className="font-mono text-emerald-500 w-9 text-left">{phrases.titleFontScale ?? 100}%</span>
+            </div>
           </div>
         </div>
 
         {/* 4. Description (الوصف التوضيحي) */}
         <div className="space-y-1.5">
-          <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-            <AlignLeft className="w-4 h-4 text-emerald-500" />
-            <span>4. الوصف والفقرة التوضيحية (Description)</span>
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+              <AlignLeft className="w-4 h-4 text-emerald-500" />
+              <span>4. الوصف والفقرة التوضيحية (Description)</span>
+            </label>
+            <div className="flex items-center gap-2 text-[11px] font-bold text-[var(--admin-text-muted)]">
+              <span>الحجم:</span>
+              <input
+                type="range"
+                min={60}
+                max={160}
+                step={5}
+                value={phrases.descFontScale ?? 100}
+                onChange={(e) => setPhrases((p) => ({ ...p, descFontScale: Number(e.target.value) }))}
+                className="w-24 accent-emerald-500 cursor-pointer"
+              />
+              <span className="font-mono text-emerald-500 w-9 text-left">{phrases.descFontScale ?? 100}%</span>
+            </div>
+          </div>
           <textarea
             rows={2}
             value={phrases.description || ''}
@@ -322,33 +364,48 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
         </div>
 
         {/* 5 & 6. Features (شارات الميزات) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-500" />
-              <span>5. شارة الميزة الأولى (مع أيقونة الدرع)</span>
-            </label>
-            <input
-              type="text"
-              value={phrases.feature1 || ''}
-              onChange={(e) => setPhrases(p => ({ ...p, feature1: e.target.value }))}
-              placeholder="مثال: بوابات دفع رسمية جزائرية"
-              className={inputCls}
-            />
-          </div>
+        <div className="space-y-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                <span>5. شارة الميزة الأولى (مع أيقونة الدرع)</span>
+              </label>
+              <input
+                type="text"
+                value={phrases.feature1 || ''}
+                onChange={(e) => setPhrases(p => ({ ...p, feature1: e.target.value }))}
+                placeholder="مثال: بوابات دفع رسمية جزائرية"
+                className={inputCls}
+              />
+            </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
-              <Headphones className="w-4 h-4 text-indigo-400" />
-              <span>6. شارة الميزة الثانية (مع أيقونة الدعم)</span>
-            </label>
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
+                <Headphones className="w-4 h-4 text-indigo-400" />
+                <span>6. شارة الميزة الثانية (مع أيقونة الدعم)</span>
+              </label>
+              <input
+                type="text"
+                value={phrases.feature2 || ''}
+                onChange={(e) => setPhrases(p => ({ ...p, feature2: e.target.value }))}
+                placeholder="مثال: دعم فني متواصل 24/7"
+                className={inputCls}
+              />
+            </div>
+          </div>
+          <div className="flex items-center justify-end gap-2 text-[11px] font-bold text-[var(--admin-text-muted)]">
+            <span>حجم خط المميزات:</span>
             <input
-              type="text"
-              value={phrases.feature2 || ''}
-              onChange={(e) => setPhrases(p => ({ ...p, feature2: e.target.value }))}
-              placeholder="مثال: دعم فني متواصل 24/7"
-              className={inputCls}
+              type="range"
+              min={60}
+              max={160}
+              step={5}
+              value={phrases.featuresFontScale ?? 100}
+              onChange={(e) => setPhrases((p) => ({ ...p, featuresFontScale: Number(e.target.value) }))}
+              className="w-28 accent-emerald-500 cursor-pointer"
             />
+            <span className="font-mono text-emerald-500 w-9 text-left">{phrases.featuresFontScale ?? 100}%</span>
           </div>
         </div>
 
@@ -507,35 +564,6 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
                 />
               </div>
             </div>
-        </div>
-
-        {/* Text Font Size Sliders */}
-        <div className="p-4 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg)] space-y-3">
-          <div className="text-xs font-bold text-[var(--admin-text)]">أحجام النصوص في البانر (متجاوبة تلقائياً):</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {[
-              { key: 'badgeFontScale' as const, label: 'حجم الشارة العلوية' },
-              { key: 'titleFontScale' as const, label: 'حجم العنوان الرئيسي' },
-              { key: 'descFontScale' as const, label: 'حجم الوصف والفقرة' },
-              { key: 'featuresFontScale' as const, label: 'حجم شارات المميزات' },
-            ].map((item) => (
-              <div key={item.key} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-bold text-[var(--admin-text)]">
-                  <span>{item.label}:</span>
-                  <span className="font-mono text-emerald-500">{phrases[item.key] ?? 100}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={60}
-                  max={160}
-                  step={5}
-                  value={phrases[item.key] ?? 100}
-                  onChange={(e) => setPhrases((p) => ({ ...p, [item.key]: Number(e.target.value) }))}
-                  className="w-full accent-emerald-500 cursor-pointer"
-                />
-              </div>
-            ))}
-          </div>
         </div>
 
         {/* Text Colors Picker */}
