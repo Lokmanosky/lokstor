@@ -787,7 +787,10 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
       <HeroSection banners={banners}>
         <div className="space-y-1.5 sm:space-y-2.5 text-start">
           {heroBadge && (
-            <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-white/25 text-xs font-semibold text-white bg-black/25 backdrop-blur-sm max-w-full truncate">
+            <div
+              className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-3 sm:py-1 rounded-full border border-white/25 font-semibold text-white bg-black/25 backdrop-blur-sm max-w-full truncate"
+              style={{ fontSize: 'clamp(8.5px, 1.9vw, 12px)' }}
+            >
               <span className="truncate">{heroBadge}</span>
             </div>
           )}
@@ -838,18 +841,26 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
             </div>
           )}
 
-          {promoEnabled && promoText && (
-            <div className="pt-1">
-              <Link
-                href={promoHref}
-                className={`inline-flex items-center gap-1.5 sm:gap-2 max-w-full px-2.5 py-1 sm:px-4 sm:py-1.5 rounded-full font-bold leading-tight transition-all active:scale-95 ${promoPillCls}`}
-                style={{ fontSize: 'clamp(9.5px, 2.2vw, 14px)' }}
-              >
-                {promoIcon ? <span className="shrink-0">{promoIcon}</span> : null}
-                <span>{promoText}</span>
-              </Link>
-            </div>
-          )}
+          {promoEnabled && promoText && (() => {
+            const promoFontScale = (heroPhrases?.promoFontScale ?? 100) / 100;
+            const promoPadScale = (heroPhrases?.promoPadScale ?? 100) / 100;
+            return (
+              <div className="pt-1">
+                <Link
+                  href={promoHref}
+                  className={`inline-flex items-center gap-1.5 sm:gap-2 max-w-full rounded-full font-bold leading-tight transition-all active:scale-95 ${promoPillCls}`}
+                  style={{
+                    fontSize: `calc(clamp(9.5px, 2.2vw, 14px) * ${promoFontScale})`,
+                    paddingBlock: `calc(clamp(4px, 0.8vw, 6px) * ${promoPadScale})`,
+                    paddingInline: `calc(clamp(10px, 2.2vw, 16px) * ${promoPadScale})`,
+                  }}
+                >
+                  {promoIcon ? <span className="shrink-0">{promoIcon}</span> : null}
+                  <span>{promoText}</span>
+                </Link>
+              </div>
+            );
+          })()}
         </div>
       </HeroSection>
 

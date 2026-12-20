@@ -33,6 +33,8 @@ export interface HeroPhrasesConfig {
   titleColor?: string;
   descColor?: string;
   promoStyle?: 'dark' | 'gradient' | 'gold' | 'white' | 'glass';
+  promoFontScale?: number;
+  promoPadScale?: number;
 }
 
 export const DEFAULT_HERO_PHRASES: HeroPhrasesConfig = {
@@ -50,6 +52,8 @@ export const DEFAULT_HERO_PHRASES: HeroPhrasesConfig = {
   titleColor: '#FFFFFF',
   descColor: '#F8FAFC',
   promoStyle: 'dark',
+  promoFontScale: 100,
+  promoPadScale: 100,
 };
 
 export interface StoreSettings {

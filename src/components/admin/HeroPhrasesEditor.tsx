@@ -34,6 +34,8 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
     titleColor: currentSettings.heroPhrases?.titleColor ?? DEFAULT_HERO_PHRASES.titleColor ?? '#FFFFFF',
     descColor: currentSettings.heroPhrases?.descColor ?? DEFAULT_HERO_PHRASES.descColor ?? '#F8FAFC',
     promoStyle: currentSettings.heroPhrases?.promoStyle ?? DEFAULT_HERO_PHRASES.promoStyle ?? 'dark',
+    promoFontScale: currentSettings.heroPhrases?.promoFontScale ?? 100,
+    promoPadScale: currentSettings.heroPhrases?.promoPadScale ?? 100,
   }));
 
   const [saving, setSaving] = useState(false);
@@ -71,6 +73,8 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
         titleColor: currentSettings.heroPhrases.titleColor ?? DEFAULT_HERO_PHRASES.titleColor ?? '#FFFFFF',
         descColor: currentSettings.heroPhrases.descColor ?? DEFAULT_HERO_PHRASES.descColor ?? '#F8FAFC',
         promoStyle: currentSettings.heroPhrases.promoStyle ?? DEFAULT_HERO_PHRASES.promoStyle ?? 'dark',
+        promoFontScale: currentSettings.heroPhrases.promoFontScale ?? 100,
+        promoPadScale: currentSettings.heroPhrases.promoPadScale ?? 100,
       });
     }
   }, [currentSettings.heroPhrases]);
@@ -100,6 +104,8 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
           titleColor: phrases.titleColor || '#FFFFFF',
           descColor: phrases.descColor || '#F8FAFC',
           promoStyle: phrases.promoStyle || 'dark',
+          promoFontScale: phrases.promoFontScale ?? 100,
+          promoPadScale: phrases.promoPadScale ?? 100,
         }
       });
 
@@ -455,6 +461,40 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
                 })}
               </div>
             </div>
+
+            {/* Promo Font & Frame Scale Sliders */}
+            <div className="pt-2 border-t border-emerald-500/20 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-bold text-[var(--admin-text)]">
+                  <span>حجم خط RedotPay:</span>
+                  <span className="font-mono text-emerald-500">{phrases.promoFontScale ?? 100}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={70}
+                  max={150}
+                  step={5}
+                  value={phrases.promoFontScale ?? 100}
+                  onChange={(e) => setPhrases((p) => ({ ...p, promoFontScale: Number(e.target.value) }))}
+                  className="w-full accent-emerald-500 cursor-pointer"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-bold text-[var(--admin-text)]">
+                  <span>حجم الإطار (الحشوة):</span>
+                  <span className="font-mono text-emerald-500">{phrases.promoPadScale ?? 100}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={60}
+                  max={160}
+                  step={5}
+                  value={phrases.promoPadScale ?? 100}
+                  onChange={(e) => setPhrases((p) => ({ ...p, promoPadScale: Number(e.target.value) }))}
+                  className="w-full accent-emerald-500 cursor-pointer"
+                />
+              </div>
+            </div>
         </div>
 
         {/* Text Colors Picker */}
@@ -605,8 +645,12 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
                 {phrases.promoBannerEnabled !== false && previewPromoText && (
                   <div className="pt-1">
                     <span
-                      className={`inline-flex items-center gap-1.5 sm:gap-2 max-w-full px-2.5 py-1 sm:px-4 sm:py-1.5 rounded-full font-bold leading-tight ${previewPromoCls}`}
-                      style={{ fontSize: 'clamp(9.5px, 1.4vw, 13px)' }}
+                      className={`inline-flex items-center gap-1.5 sm:gap-2 max-w-full rounded-full font-bold leading-tight ${previewPromoCls}`}
+                      style={{
+                        fontSize: `calc(clamp(9.5px, 1.4vw, 13px) * ${(phrases.promoFontScale ?? 100) / 100})`,
+                        paddingBlock: `calc(clamp(4px, 0.7vw, 6px) * ${(phrases.promoPadScale ?? 100) / 100})`,
+                        paddingInline: `calc(clamp(10px, 1.8vw, 16px) * ${(phrases.promoPadScale ?? 100) / 100})`,
+                      }}
                     >
                       {phrases.promoBannerIcon ? <span className="shrink-0">{phrases.promoBannerIcon}</span> : null}
                       <span>{previewPromoText}</span>
