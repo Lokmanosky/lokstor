@@ -1,9 +1,11 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { getLocalizedProductField, localizeCategoryName } from '@/lib/product-i18n';
+import { subscribeProducts } from '@/lib/products-cache';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
-import { ShoppingCart, ShieldCheck, FileText, ChevronDown, PackageX, Check, LogIn, Search, X, Headphones, LayoutGrid, Plus, Loader2 } from 'lucide-react';
+import { ShoppingCart, ShieldCheck, FileText, ChevronDown, PackageX, Check, LogIn, Search, X, Headphones, LayoutGrid, Plus, Loader2, Heart } from 'lucide-react';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, onSnapshot, query, orderBy, doc, setDoc, addDoc } from 'firebase/firestore';
 import { useTranslation } from '@/lib/i18n-context';
@@ -440,60 +442,87 @@ function ReviewsCarousel({ products = [] }: { products?: any[] }) {
 }
 
 
-function BannersCarousel({ banners, children }: { banners: any[], children?: React.ReactNode }) {
+function HeroSection({
+  banners,
+  children,
+}: {
+  banners: any[];
+  children: React.ReactNode;
+}) {
   const [current, setCurrent] = useState(0);
 
   useEffect(() => {
     if (banners.length <= 1) return;
     const interval = setInterval(() => {
-      setCurrent(c => (c + 1) % banners.length);
-    }, 4000);
+      setCurrent((c) => (c + 1) % banners.length);
+    }, 4500);
     return () => clearInterval(interval);
   }, [banners.length]);
 
-  if (!banners.length) return null;
+  const activeBanner = banners.length > 0 ? banners[current % banners.length] : null;
 
   return (
-    <div className="relative w-full max-w-7xl mx-auto mb-0 sm:mt-3 rounded-none sm:rounded-2xl overflow-hidden shadow-xl sm:aspect-[26/9] md:aspect-[30/9] bg-[var(--store-card)]">
-      {banners.map((b, i) => (
-        <div 
-          key={b.id} 
-          className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${i === current ? 'opacity-100 z-10' : 'opacity-0 z-0'}`}
-        >
-          <Link href={b.link || '#'}>
-            <img 
-              src={b.imageUrl} 
-              alt="Banner" 
-              className="absolute inset-0 w-full h-full object-cover object-center" 
-            />
-          </Link>
-        </div>
-      ))}
-      
-      {/* Gradient Overlay for Text Readability */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/50 to-black/60 z-20 pointer-events-none" />
+    <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 mt-2 sm:mt-3">
+      <section
+        className="relative overflow-hidden rounded-[20px] flex items-center gap-3 min-h-[104px] md:min-h-[155px] shadow-lg"
+        style={{
+          padding: 'clamp(10px, 2vw, 20px) clamp(14px, 3vw, 28px)',
+          background:
+            'linear-gradient(135deg, var(--hero-grad-start) 0%, var(--hero-grad-mid) 55%, var(--hero-grad-end) 100%)',
+        }}
+      >
+        {/* Subtle contrast vignette for >= 4.5:1 text readability */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0.22) 100%)',
+          }}
+        />
 
-      {/* Children Content (Hero text) - Compact on mobile */}
-      {children && (
-        <div className="relative sm:absolute sm:inset-0 z-30 flex items-center justify-center px-3 py-4 sm:py-4 w-full">
-          <div className="w-full text-center">
-            {children}
+        {/* Text Column (Right in RTL) */}
+        <div className="relative z-10 flex-1 min-w-0">
+          {children}
+        </div>
+
+        {/* Artwork Column (Left in RTL) */}
+        {activeBanner?.imageUrl && (() => {
+          const scaleFactor = (typeof activeBanner.scale === 'number' ? activeBanner.scale : 100) / 100;
+          return (
+            <Link
+              href={activeBanner.link || '#'}
+              className="relative z-10 shrink-0 flex items-center justify-center"
+              style={{ width: `calc(clamp(110px, 32%, 420px) * ${scaleFactor})` }}
+            >
+              <img
+                src={activeBanner.imageUrl}
+                alt="Store Artwork"
+                decoding="async"
+                className="w-full h-auto object-contain block rounded-xl transition-all duration-300"
+                style={{ maxHeight: `calc(clamp(96px, 16vw, 155px) * ${scaleFactor})` }}
+              />
+            </Link>
+          );
+        })()}
+
+        {/* Dots if multiple banners */}
+        {banners.length > 1 && (
+          <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex gap-1.5 bg-black/25 px-2.5 py-1 rounded-full backdrop-blur-xs">
+            {banners.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setCurrent(i)}
+                aria-label={`Banner ${i + 1}`}
+                className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                  i === current ? 'bg-white w-4' : 'bg-white/50 hover:bg-white/80 w-1.5'
+                }`}
+              />
+            ))}
           </div>
-        </div>
-      )}
-      
-      {/* Navigation Dots */}
-      {banners.length > 1 && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-40 flex gap-2 bg-black/30 px-3 py-1.5 rounded-full backdrop-blur-sm">
-          {banners.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setCurrent(i)}
-              className={`w-2 h-2 rounded-full transition-all ${i === current ? 'bg-white w-4' : 'bg-white/50 hover:bg-white/80'}`}
-            />
-          ))}
-        </div>
-      )}
+        )}
+      </section>
     </div>
   );
 }
@@ -502,6 +531,29 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
   const searchParams = useSearchParams();
   const initialTab = searchParams.get('tab') || 'all';
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('lokstor_favorites');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setFavoriteIds(parsed);
+      }
+    } catch {}
+  }, []);
+
+  const toggleFavorite = (productId: string) => {
+    setFavoriteIds((prev) => {
+      const next = prev.includes(productId)
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId];
+      try {
+        localStorage.setItem('lokstor_favorites', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
   const [products, setProducts] = useState<any[]>(initialProducts);
   const [banners, setBanners] = useState<any[]>(initialBanners);
   useEffect(() => {
@@ -531,6 +583,30 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
 
   const promoEnabled = heroPhrases?.promoBannerEnabled !== false;
   const promoIcon = heroPhrases?.promoBannerIcon ?? DEFAULT_HERO_PHRASES.promoBannerIcon ?? '💳';
+  const promoStyleKey = heroPhrases?.promoStyle || 'dark';
+  const PROMO_PILL_CLASSES: Record<string, string> = {
+    dark: 'bg-slate-950/80 hover:bg-slate-950/95 border border-emerald-400/70 text-white shadow-[0_4px_16px_rgba(0,0,0,0.3)]',
+    gradient: 'bg-gradient-to-r from-emerald-400 to-teal-300 hover:brightness-105 border border-white/60 text-slate-950 shadow-[0_4px_18px_rgba(16,185,129,0.4)]',
+    gold: 'bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 hover:brightness-105 border border-amber-200 text-slate-950 shadow-[0_4px_18px_rgba(245,158,11,0.35)]',
+    white: 'bg-white hover:bg-white/95 border border-white text-slate-900 shadow-lg',
+    glass: 'bg-black/35 hover:bg-black/50 border border-white/45 text-white backdrop-blur-md shadow-sm',
+  };
+  const promoPillCls = PROMO_PILL_CLASSES[promoStyleKey] || PROMO_PILL_CLASSES.dark;
+  const heroTitleColor = heroPhrases?.titleColor || '#FFFFFF';
+  const heroDescColor = heroPhrases?.descColor || '#F8FAFC';
+  const heroAlign = heroPhrases?.textAlign || 'center';
+  const alignContainerCls =
+    heroAlign === 'right'
+      ? 'text-right ml-auto mr-0 max-w-[62%] sm:max-w-xl lg:max-w-2xl px-1 sm:px-4'
+      : heroAlign === 'left'
+        ? 'text-left mr-auto ml-0 max-w-[62%] sm:max-w-xl lg:max-w-2xl px-1 sm:px-4'
+        : 'text-center mx-auto max-w-3xl';
+  const alignFlexCls =
+    heroAlign === 'right'
+      ? 'justify-start rtl:justify-start ltr:justify-end'
+      : heroAlign === 'left'
+        ? 'justify-end rtl:justify-end ltr:justify-start'
+        : 'justify-center';
   const promoHref = (heroPhrases?.promoBannerHref || DEFAULT_HERO_PHRASES.promoBannerHref || '/redotpay-promo-code').trim();
   const defaultPromoText =
     lang === 'ar'
@@ -636,14 +712,8 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
   }, []);
 
   useEffect(() => {
-    const q = query(collection(db, 'products'), orderBy('createdAt', 'desc'));
-    const unsub = onSnapshot(q, (snap) => {
-      const list: any[] = [];
-      snap.forEach(d => {
-        const data = d.data();
-        if (data.status === 'draft' || data.status === 'archived') return;
-        list.push({ id: d.id, ...data });
-      });
+    const unsub = subscribeProducts((rawList) => {
+      const list = rawList.filter((data) => data.status !== 'draft' && data.status !== 'archived');
       // Sort by admin-set sortOrder, fallback to createdAt desc
       list.sort((a, b) => {
         const aO = typeof a.sortOrder === 'number' ? a.sortOrder : 999999;
@@ -654,9 +724,6 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
         return bT - aT;
       });
       setProducts(list);
-      setLoading(false);
-    }, (e) => {
-      console.error("Failed to sync products in real time:", e);
       setLoading(false);
     });
     return () => unsub();
@@ -689,6 +756,7 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
     }
     // 2. Tab Match with smart type & category matching
     if (activeTab === 'all') return true;
+    if (activeTab === 'favorites') return favoriteIds.includes(p.id);
     const cat = (p.category || '').toLowerCase();
     const name = (p.name || '').toLowerCase();
     if (activeTab === 'games') {
@@ -715,132 +783,75 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
         <TopTicker />
       </div>
 
-      {/* 1. Hero Section / Banners */}
-      {banners.length > 0 ? (
-        <BannersCarousel banners={banners}>
-          <div className="max-w-4xl mx-auto text-center space-y-1.5 sm:space-y-2 md:space-y-3 pointer-events-none drop-shadow-lg">
-            {heroBadge && (
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-white/20 text-[11px] font-medium text-white/90 bg-black/45 backdrop-blur-md shadow-sm">
-                <span>{heroBadge}</span>
-              </div>
-            )}
-            
-            {(heroTitle1 || heroTitle2) && (
-              <h1 className="text-lg sm:text-3xl md:text-4xl font-black text-white tracking-tight leading-snug">
-                {heroTitle1 && (
-                  <span className="block whitespace-nowrap sm:whitespace-normal">
-                    {renderHeroTitle1(heroTitle1, false)}
-                  </span>
-                )}
-                {heroTitle2 && (
-                  <span className="block mt-0.5 whitespace-nowrap sm:whitespace-normal">
-                    {heroTitle2}
-                  </span>
-                )}
-              </h1>
-            )}
-            
-            {heroDesc && (
-              <p className="text-[11px] sm:text-sm md:text-base text-white/85 max-w-xl sm:max-w-2xl mx-auto font-medium leading-relaxed line-clamp-2">
-                {heroDesc}
-              </p>
-            )}
-            
-            {/* Feature Badges */}
-            {(heroFeature1 || heroFeature2) && (
-              <div className="pt-0 flex flex-wrap justify-center gap-3 sm:gap-5 text-xs sm:text-sm text-white/90 font-bold drop-shadow-md">
-                {heroFeature1 && (
-                  <div className="flex items-center gap-2 text-[#00e676]">
-                    <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
-                    <span>{heroFeature1}</span>
-                  </div>
-                )}
-                {heroFeature2 && (
-                  <div className="flex items-center gap-2 text-[#818cf8]">
-                    <Headphones className="w-4 h-4 sm:w-5 sm:h-5" />
-                    <span>{heroFeature2}</span>
-                  </div>
-                )}
-              </div>
-            )}
+      {/* 1. Hero Section (Gradient + Separate Artwork + HTML Text) */}
+      <HeroSection banners={banners}>
+        <div className="space-y-1.5 sm:space-y-2.5 text-start">
+          {heroBadge && (
+            <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-white/25 text-xs font-semibold text-white bg-black/25 backdrop-blur-sm max-w-full truncate">
+              <span className="truncate">{heroBadge}</span>
+            </div>
+          )}
 
-            {/* Dedicated RedotPay Promo Banner Button (Visible on Mobile & Desktop) */}
-            {promoEnabled && promoText && (
-              <div className="pt-1 flex justify-center pointer-events-auto">
-                <Link
-                  href={promoHref}
-                  className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-200 backdrop-blur-md text-xs sm:text-sm font-bold shadow-md transition-all active:scale-95"
-                >
-                  {promoIcon ? <span>{promoIcon}</span> : null}
-                  <span>{promoText}</span>
-                </Link>
-              </div>
-            )}
-          </div>
-        </BannersCarousel>
-      ) : (
-        <section className="pt-3 pb-2.5 px-4 border-b border-[var(--store-border)]">
-          <div className="max-w-4xl mx-auto text-center space-y-1.5 sm:space-y-2">
-            {heroBadge && (
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-[var(--store-border)] text-[11px] font-medium text-[var(--store-text-muted)] bg-[var(--store-card)] shadow-xs">
-                <span>{heroBadge}</span>
-              </div>
-            )}
-            
-            {(heroTitle1 || heroTitle2) && (
-              <h1 className="text-xl sm:text-3xl font-black text-[var(--store-text)] tracking-tight leading-snug">
-                {heroTitle1 && (
-                  <span className="block whitespace-nowrap sm:whitespace-normal">
-                    {renderHeroTitle1(heroTitle1, true)}
-                  </span>
-                )}
-                {heroTitle2 && (
-                  <span className="block mt-0.5 sm:mt-1 whitespace-nowrap sm:whitespace-normal">
-                    {heroTitle2}
-                  </span>
-                )}
-              </h1>
-            )}
-            
-            {heroDesc && (
-              <p className="text-xs sm:text-sm text-[var(--store-text-muted)] max-w-xl mx-auto font-medium leading-normal">
-                {heroDesc}
-              </p>
-            )}
-            
-            {/* Feature Badges */}
-            {(heroFeature1 || heroFeature2) && (
-              <div className="pt-0.5 flex flex-wrap justify-center gap-3 sm:gap-5 text-xs text-[var(--store-text-muted)] font-bold">
-                {heroFeature1 && (
-                  <div className="flex items-center gap-1.5 text-[#00c853]">
-                    <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    <span>{heroFeature1}</span>
-                  </div>
-                )}
-                {heroFeature2 && (
-                  <div className="flex items-center gap-1.5 text-[#6366f1]">
-                    <Headphones className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    <span>{heroFeature2}</span>
-                  </div>
-                )}
-              </div>
-            )}
+          {(heroTitle1 || heroTitle2) && (
+            <h1
+              className="font-black tracking-tight"
+              style={{
+                color: heroTitleColor,
+                fontSize: 'clamp(14px, 3.6vw, 38px)',
+                lineHeight: 1.3,
+                textShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+              }}
+            >
+              {heroTitle1 && <span>{heroTitle1}</span>}
+              {heroTitle1 && heroTitle2 ? ' ' : ''}
+              {heroTitle2 && <span>{heroTitle2}</span>}
+            </h1>
+          )}
 
-            {/* Dedicated RedotPay Promo Banner Button */}
-            {promoEnabled && promoText && (
-              <div className="pt-1 flex justify-center">
-                <Link
-                  href={promoHref}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95"
-                >
-                  {promoIcon ? <span>{promoIcon}</span> : null}
-                  <span>{promoText}</span>
-                </Link>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
+          {heroDesc && (
+            <p
+              className="font-medium max-w-xl leading-snug"
+              style={{
+                color: heroDescColor,
+                fontSize: 'clamp(10px, 2vw, 15px)',
+                textShadow: '0 1px 4px rgba(0, 0, 0, 0.22)',
+              }}
+            >
+              {heroDesc}
+            </p>
+          )}
+
+          {(heroFeature1 || heroFeature2) && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-white font-bold">
+              {heroFeature1 && (
+                <div className="inline-flex items-center gap-1.5 max-w-full truncate">
+                  <ShieldCheck className="w-4 h-4 text-emerald-200 shrink-0" />
+                  <span className="truncate">{heroFeature1}</span>
+                </div>
+              )}
+              {heroFeature2 && (
+                <div className="hidden sm:inline-flex items-center gap-1.5 max-w-full truncate">
+                  <Headphones className="w-4 h-4 text-cyan-200 shrink-0" />
+                  <span className="truncate">{heroFeature2}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {promoEnabled && promoText && (
+            <div className="pt-1">
+              <Link
+                href={promoHref}
+                className={`inline-flex items-center gap-1.5 sm:gap-2 max-w-full px-2.5 py-1 sm:px-4 sm:py-1.5 rounded-full font-bold leading-tight transition-all active:scale-95 ${promoPillCls}`}
+                style={{ fontSize: 'clamp(9.5px, 2.2vw, 14px)' }}
+              >
+                {promoIcon ? <span className="shrink-0">{promoIcon}</span> : null}
+                <span>{promoText}</span>
+              </Link>
+            </div>
+          )}
+        </div>
+      </HeroSection>
 
       {/* 2. Products Section */}
       <section id="products-section" className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 mt-2 sm:mt-4 space-y-2 sm:space-y-4">
@@ -912,6 +923,20 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
               <LayoutGrid className="w-4 h-4 shrink-0" />
               <span>{t('nav.all')}</span>
             </button>
+            {favoriteIds.length > 0 && (
+              <button
+                onClick={() => selectTab('favorites')}
+                className={`px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  activeTab === 'favorites'
+                    ? 'bg-rose-500/15 text-rose-500 border-2 border-rose-500 shadow-xs'
+                    : 'bg-white dark:bg-[#131417] text-slate-700 dark:text-slate-300 border border-slate-200/90 dark:border-slate-800 hover:border-rose-400/60 font-medium'
+                }`}
+              >
+                <Heart className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'favorites' ? 'fill-rose-500 text-rose-500' : 'text-rose-500'}`} />
+                <span>{lang === 'ar' ? 'المفضلة' : lang === 'fr' ? 'Favoris' : 'Favorites'}</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-500/15 text-rose-500">{favoriteIds.length}</span>
+              </button>
+            )}
             {storeCategories.length > 0 ? storeCategories.map(cat => {
               const isActive = activeTab === cat.slug;
               return (
@@ -1020,8 +1045,30 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
             )}
           </div>
         ) : (() => {
+          const isNextImageSupported = (src: string) => {
+            if (!src) return false;
+            if (src.startsWith('/')) return true;
+            try {
+              const host = new URL(src).hostname;
+              return (
+                host === 'i.ibb.co' ||
+                host.endsWith('.ibb.co') ||
+                host === 'images.unsplash.com' ||
+                host === 'storage.googleapis.com' ||
+                host === 'firebasestorage.googleapis.com' ||
+                host.endsWith('.firebasestorage.app') ||
+                host.endsWith('.googleusercontent.com')
+              );
+            } catch {
+              return false;
+            }
+          };
+
           // ── reusable product card ──────────────────────────────────────────
           const renderCard = (product: any) => {
+            const rawImg = (product.imageUrl || product.image || '').replace(/^"+|"+$/g, '').trim();
+            const useNextImg = isNextImageSupported(rawImg);
+            const isFav = favoriteIds.includes(product.id);
             const outOfStock = Boolean(
               product.status === 'out_of_stock' ||
               (product.stockType === 'numeric'
@@ -1034,14 +1081,25 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
               <div key={product.id} className={`group store-card rounded-2xl overflow-hidden flex flex-col h-full border border-[var(--store-border)] transition-all duration-300 ${outOfStock ? 'hover:border-rose-500/40' : 'hover:border-[var(--store-primary)]/50'}`}>
                 <Link href={`/product/${product.id}`} className="block relative bg-[var(--store-bg)]" aria-label={product.name}>
                   <div className="aspect-square w-full relative overflow-hidden flex items-center justify-center bg-[var(--store-bg)]">
-                    <img
-                      src={(product.imageUrl || product.image || '').replace(/^"+|"+$/g, '')}
-                      alt={product.name}
-                      loading="lazy"
-                      width={400}
-                      height={400}
-                      className={`w-full h-full object-contain transition-transform duration-300 ${outOfStock ? 'grayscale opacity-80' : 'group-hover:scale-105'}`}
-                    />
+                    {useNextImg ? (
+                      <Image
+                        src={rawImg}
+                        alt={product.name}
+                        fill
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 240px"
+                        className={`object-contain transition-transform duration-300 ${outOfStock ? 'grayscale opacity-80' : 'group-hover:scale-105'}`}
+                      />
+                    ) : (
+                      <img
+                        src={rawImg}
+                        alt={product.name}
+                        loading="lazy"
+                        decoding="async"
+                        width={400}
+                        height={400}
+                        className={`w-full h-full object-contain transition-transform duration-300 ${outOfStock ? 'grayscale opacity-80' : 'group-hover:scale-105'}`}
+                      />
+                    )}
                     {outOfStock && (
                       <div className="absolute inset-0 bg-black/25 flex items-center justify-center z-10 pointer-events-none">
                         <span className="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-black shadow-lg border border-white/20">
@@ -1049,11 +1107,31 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners }:
                         </span>
                       </div>
                     )}
-                    <div className="absolute top-2.5 left-2.5 z-10 pointer-events-none">
-                      <span className="bg-black/75 backdrop-blur-md border border-white/10 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
-                        {product.category === 'شحن ألعاب' || product.type === 'games' ? t('badge.games') : (product.type === 'digital' ? t('badge.digital') : t('badge.sub'))}
-                      </span>
-                    </div>
+                    {Boolean(product.showTypeBadge) && (
+                      <div className="absolute top-2.5 left-2.5 z-10 pointer-events-none">
+                        <span className="bg-black/75 backdrop-blur-md border border-white/10 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
+                          {product.category === 'شحن ألعاب' || product.type === 'games' ? t('badge.games') : (product.type === 'digital' ? t('badge.digital') : t('badge.sub'))}
+                        </span>
+                      </div>
+                    )}
+                    {/* Semi-transparent Favorite Heart Button (opposite LOKSTOR logo) */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        toggleFavorite(product.id);
+                      }}
+                      aria-label={isFav ? (lang === 'ar' ? 'إزالة من المفضلة' : 'Remove from favorites') : (lang === 'ar' ? 'إضافة للمفضلة' : 'Add to favorites')}
+                      title={isFav ? (lang === 'ar' ? 'إزالة من المفضلة' : 'Remove from favorites') : (lang === 'ar' ? 'إضافة للمفضلة' : 'Add to favorites')}
+                      className={`absolute top-2.5 right-2.5 z-20 w-8 h-8 rounded-full backdrop-blur-md border flex items-center justify-center transition-all cursor-pointer active:scale-90 ${
+                        isFav
+                          ? 'bg-rose-500/20 border-rose-500/50 text-rose-500 shadow-sm'
+                          : 'bg-white/60 dark:bg-black/40 border-black/10 dark:border-white/15 text-slate-700 dark:text-white/85 hover:text-rose-500 hover:bg-white/90 dark:hover:bg-black/65'
+                      }`}
+                    >
+                      <Heart className={`w-4 h-4 transition-transform ${isFav ? 'fill-rose-500 text-rose-500 scale-110' : ''}`} />
+                    </button>
                   </div>
                 </Link>
                 <div className="p-2.5 sm:p-4 border-t border-[var(--store-border)]/60 flex-1 flex flex-col justify-between gap-2 sm:gap-2.5 bg-[var(--store-card)]">

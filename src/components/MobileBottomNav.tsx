@@ -7,8 +7,7 @@ import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
 import { useTranslation } from '@/lib/i18n-context';
 import { useState, useEffect, useRef } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { subscribeProducts } from '@/lib/products-cache';
 
 export function MobileBottomNav() {
   const pathname = usePathname();
@@ -25,15 +24,12 @@ export function MobileBottomNav() {
   // Exclude from admin dashboard completely
   const isAdmin = pathname?.startsWith('/admin');
 
-  // Load products list for the instant mobile search popup
+  // Load products list for the instant mobile search popup via shared cache
   useEffect(() => {
     if (isAdmin) return;
-    const unsub = onSnapshot(collection(db, 'products'), (snap) => {
-      const list: any[] = [];
-      snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+    return subscribeProducts((list) => {
       setProductsList(list);
     });
-    return () => unsub();
   }, [isAdmin]);
 
   // Focus input automatically when search overlay opens

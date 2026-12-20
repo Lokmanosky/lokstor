@@ -64,6 +64,7 @@ export interface Product {
   featuresEn?: string[];
   featuresFr?: string[];
   hasWarranty?: boolean;
+  showTypeBadge?: boolean;
   warrantyText?: string;
   warrantyTextEn?: string;
   warrantyTextFr?: string;

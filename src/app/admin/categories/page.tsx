@@ -334,55 +334,62 @@ function StoreBannersManager() {
     }
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setUploading(true);
+    try {
+      // 1. Upload original full-quality image (up to 4K) directly via upload-image API
+      let uploadedUrl = '';
+      try {
+        const fd = new FormData();
+        fd.append('image', file);
+        const res = await fetch('/api/admin/upload-image', {
+          method: 'POST',
+          body: fd,
+        });
+        const data = await res.json();
+        if (data.success && data.url) {
+          uploadedUrl = data.url;
+        }
+      } catch {}
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = async () => {
+      if (uploadedUrl) {
+        await addDoc(collection(db, 'storeBanners'), {
+          imageUrl: uploadedUrl,
+          link: '/',
+          sortOrder: banners.length,
+          createdAt: Date.now()
+        });
+        setUploading(false);
+        return;
+      }
+
+      // 2. Fallback: raw original file data URL (no canvas resize/compression)
+      const reader = new FileReader();
+      reader.onload = async (event) => {
         try {
-          const canvas = document.createElement('canvas');
-          let { width, height } = img;
-          const maxDim = 1200;
-
-          if (width > maxDim || height > maxDim) {
-            if (width > height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, width, height);
-            const base64 = canvas.toDataURL('image/jpeg', 0.85);
-
-            await addDoc(collection(db, 'storeBanners'), {
-              imageUrl: base64,
-              link: '/',
-              sortOrder: banners.length,
-              createdAt: Date.now()
-            });
-          }
+          const base64 = event.target?.result as string;
+          if (!base64) return;
+          await addDoc(collection(db, 'storeBanners'), {
+            imageUrl: base64,
+            link: '/',
+            sortOrder: banners.length,
+            createdAt: Date.now()
+          });
         } catch (err) {
           console.error(err);
-          alert('حدث خطأ أثناء رفع الصورة');
+          alert('حدث خطأ أثناء رفع الصورة (تأكد من وجود رابط مباشر أو مفتاح الرفع)');
         } finally {
           setUploading(false);
         }
       };
-      img.src = event.target?.result as string;
-    };
-    reader.readAsDataURL(file);
+      reader.readAsDataURL(file);
+    } catch (err) {
+      console.error(err);
+      setUploading(false);
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -421,18 +428,55 @@ function StoreBannersManager() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {banners.map(b => (
-            <div key={b.id} className="relative group border border-[var(--admin-border)] rounded-xl overflow-hidden bg-[var(--admin-bg)] aspect-[21/9]">
-              <img src={b.imageUrl} alt="Banner" className="w-full h-full object-cover" />
-              <button 
-                onClick={() => handleDelete(b.id)}
-                className="absolute top-2 left-2 p-1.5 bg-red-500 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity"
-                title="حذف"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
+          {banners.map(b => {
+            const currentScale = typeof b.scale === 'number' ? b.scale : 100;
+            return (
+              <div key={b.id} className="border border-[var(--admin-border)] rounded-xl overflow-hidden bg-[var(--admin-bg)] flex flex-col">
+                <div className="relative group aspect-[21/9] overflow-hidden flex items-center justify-center">
+                  <img
+                    src={b.imageUrl}
+                    alt="Banner"
+                    className="w-full h-full object-contain transition-transform duration-200"
+                    style={{ transform: `scale(${currentScale / 100})` }}
+                  />
+                  <button 
+                    onClick={() => handleDelete(b.id)}
+                    className="absolute top-2 left-2 p-1.5 bg-red-500 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                    title="حذف"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="px-3 py-2 border-t border-[var(--admin-border)] bg-[var(--admin-card)] flex items-center gap-2.5">
+                  <span className="text-[11px] font-bold text-[var(--admin-text-muted)] shrink-0">الحجم:</span>
+                  <input
+                    type="range"
+                    min={60}
+                    max={220}
+                    step={5}
+                    value={currentScale}
+                    onChange={async (e) => {
+                      const val = Number(e.target.value);
+                      setBanners(prev => prev.map(item => item.id === b.id ? { ...item, scale: val } : item));
+                      await updateDoc(doc(db, 'storeBanners', b.id), { scale: val });
+                    }}
+                    className="flex-1 accent-emerald-500 cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setBanners(prev => prev.map(item => item.id === b.id ? { ...item, scale: 100 } : item));
+                      await updateDoc(doc(db, 'storeBanners', b.id), { scale: 100 });
+                    }}
+                    className="text-[11px] font-black text-emerald-500 tabular-nums px-1.5 py-0.5 rounded bg-emerald-500/10 cursor-pointer"
+                    title="إرجاع الحجم الافتراضي (100%)"
+                  >
+                    {currentScale}%
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

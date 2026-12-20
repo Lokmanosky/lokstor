@@ -6,6 +6,7 @@ import { ShieldCheck, Lock, Sparkles, CreditCard, ShoppingCart, Search, Eye, Eye
 import { useStoreSettings, StoreSettingsProvider, DEFAULT_TICKER_ITEMS } from '@/lib/store-settings';
 import { ReactNode, useState, useEffect } from 'react';
 import { getLocalizedProductField, localizeCategoryName } from '@/lib/product-i18n';
+import { subscribeProducts } from '@/lib/products-cache';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
 import { useTranslation } from '@/lib/i18n-context';
@@ -29,15 +30,19 @@ const GoogleIcon = () => (
 export function TopTicker() {
   const s = useStoreSettings();
   const { lang } = useTranslation();
+  const [mounted, setMounted] = useState(false);
 
-  if (s.tickerEnabled === false) return null;
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
-  // Prevent flashing old default phrases before custom settings load
-  if (!s.isLoaded) {
+  if (!mounted || !s.isLoaded) {
     return (
       <div className="bg-slate-100 dark:bg-[#131417] h-7 w-full flex items-center justify-center relative z-50 transition-colors animate-pulse" />
     );
   }
+
+  if (s.tickerEnabled === false) return null;
 
   const rawList = (s.tickerItems && s.tickerItems.length > 0) ? s.tickerItems : DEFAULT_TICKER_ITEMS;
 
@@ -185,9 +190,7 @@ function NavBar() {
   const [isSearchFocused, setIsSearchFocused] = useState(false);
 
   useEffect(() => {
-    const unsubProds = onSnapshot(collection(db, 'products'), (snap) => {
-      const list: any[] = [];
-      snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+    const unsubProds = subscribeProducts((list) => {
       setProductsList(list);
     });
     const unsubCats = onSnapshot(collection(db, 'storeCategories'), (snap) => {

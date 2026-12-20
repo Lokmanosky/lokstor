@@ -8,6 +8,7 @@ import { Product, ProductVariant, GameFieldRequirement } from '@/types';
 import { Save, ArrowRight, Upload, Loader2, X, Plus, Trash2, Sparkles, Gamepad2, Layers, ImageIcon, KeyRound, DollarSign, RefreshCw, Coins, ChevronUp, ChevronDown } from 'lucide-react';
 import { logAdminActivity } from '@/lib/admin-logger';
 import { useStoreSettings } from '@/lib/store-settings';
+import { compressImageToWebP } from '@/lib/image-compress';
 
 interface ProductFormProps {
   productId?: string;
@@ -23,6 +24,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
   const [saving, setSaving] = useState(false);
   const [saveToast, setSaveToast] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
+  const [compressNotice, setCompressNotice] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [newImageUrl, setNewImageUrl] = useState('');
   const [error, setError] = useState('');
@@ -434,7 +436,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
         const file = files[i];
         let uploadedUrl = '';
 
-        // 1. Try uploading to ImgBB via our server route
+        // 1. Upload original image directly without compression to preserve full quality
         try {
           const fd = new FormData();
           fd.append('image', file);
@@ -445,6 +447,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
           const data = await res.json();
           if (data.success && data.url) {
             uploadedUrl = data.url;
+            setCompressNotice('تم رفع الصورة بجودتها الأصلية الكاملة');
           }
         } catch (uploadErr) {
           console.warn('Upload API failed, falling back:', uploadErr);
@@ -562,10 +565,11 @@ export default function ProductForm({ productId }: ProductFormProps) {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // 1. Try uploading to ImgBB
+    // 1. Compress to WebP automatically then upload to ImgBB
     try {
+      const optimizedFile = await compressImageToWebP(file, 512, 0.85);
       const fd = new FormData();
-      fd.append('image', file);
+      fd.append('image', optimizedFile);
       const res = await fetch('/api/admin/upload-image', {
         method: 'POST',
         body: fd,
@@ -784,6 +788,7 @@ export default function ProductForm({ productId }: ProductFormProps) {
       requiresCustomerInfo: Boolean(requiresCustomerInfo),
       requiredFields: requiresCustomerInfo ? requiredFields.filter(f => f.label.trim()) : [],
       hasWarranty: Boolean(form.hasWarranty),
+      showTypeBadge: Boolean(form.showTypeBadge),
       warrantyText: (form.warrantyText || '').trim(),
       faqs: faqs
         .filter(f => f.question.trim() && f.answer.trim())
@@ -1057,6 +1062,15 @@ export default function ProductForm({ productId }: ProductFormProps) {
               <div>
                 <label className={labelCls}>نوع الملف</label>
                 <input className={inputCls} value={form.fileType || ''} onChange={e => set('fileType', e.target.value)} placeholder="PDF, ZIP, MP4..." />
+                <label className="inline-flex items-center gap-2 mt-2 cursor-pointer text-[11px] font-semibold text-[var(--admin-text-muted)]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.showTypeBadge)}
+                    onChange={e => set('showTypeBadge', e.target.checked)}
+                    className="w-3.5 h-3.5 accent-emerald-500 rounded cursor-pointer"
+                  />
+                  <span>إظهار شارة النوع فوق صورة المنتج</span>
+                </label>
               </div>
             </div>
 
@@ -2231,6 +2245,11 @@ export default function ProductForm({ productId }: ProductFormProps) {
                   disabled={imageUploading}
                 />
               </label>
+              {compressNotice && (
+                <p className="text-[11px] font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-3 py-1.5">
+                  ⚡ {compressNotice}
+                </p>
+              )}
 
               {/* Add by URL */}
               <div className="pt-2 border-t border-[var(--admin-border)]">

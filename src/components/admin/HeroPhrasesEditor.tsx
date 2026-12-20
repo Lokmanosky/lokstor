@@ -1,10 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { collection, onSnapshot } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { useStoreSettings, saveStoreSettings, DEFAULT_HERO_PHRASES, HeroPhrasesConfig } from '@/lib/store-settings';
 import { logAdminActivity } from '@/lib/admin-logger';
 import { 
-  Sparkles, Type, AlignLeft, ShieldCheck, Headphones, 
+  Sparkles, Type, AlignLeft, AlignCenter, AlignRight, ShieldCheck, Headphones, 
   Save, RotateCcw, Check, AlertCircle, Loader2, Eye, CreditCard, Link2
 } from 'lucide-react';
 
@@ -28,10 +30,29 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
     promoBannerIcon: currentSettings.heroPhrases?.promoBannerIcon ?? DEFAULT_HERO_PHRASES.promoBannerIcon,
     promoBannerText: currentSettings.heroPhrases?.promoBannerText ?? DEFAULT_HERO_PHRASES.promoBannerText,
     promoBannerHref: currentSettings.heroPhrases?.promoBannerHref ?? DEFAULT_HERO_PHRASES.promoBannerHref,
+    textAlign: currentSettings.heroPhrases?.textAlign ?? DEFAULT_HERO_PHRASES.textAlign ?? 'center',
+    titleColor: currentSettings.heroPhrases?.titleColor ?? DEFAULT_HERO_PHRASES.titleColor ?? '#FFFFFF',
+    descColor: currentSettings.heroPhrases?.descColor ?? DEFAULT_HERO_PHRASES.descColor ?? '#F8FAFC',
+    promoStyle: currentSettings.heroPhrases?.promoStyle ?? DEFAULT_HERO_PHRASES.promoStyle ?? 'dark',
   }));
 
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [activeBanner, setActiveBanner] = useState<{ imageUrl?: string; scale?: number } | null>(null);
+
+  useEffect(() => {
+    const unsub = onSnapshot(collection(db, 'storeBanners'), (snap) => {
+      const list: any[] = [];
+      snap.forEach((d) => {
+        const data = d.data();
+        if (data.status === 'draft' || data.status === 'archived') return;
+        list.push({ id: d.id, ...data });
+      });
+      list.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+      setActiveBanner(list[0] || null);
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     if (currentSettings.heroPhrases) {
@@ -46,6 +67,10 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
         promoBannerIcon: currentSettings.heroPhrases.promoBannerIcon ?? DEFAULT_HERO_PHRASES.promoBannerIcon,
         promoBannerText: currentSettings.heroPhrases.promoBannerText ?? DEFAULT_HERO_PHRASES.promoBannerText,
         promoBannerHref: currentSettings.heroPhrases.promoBannerHref ?? DEFAULT_HERO_PHRASES.promoBannerHref,
+        textAlign: currentSettings.heroPhrases.textAlign ?? DEFAULT_HERO_PHRASES.textAlign ?? 'center',
+        titleColor: currentSettings.heroPhrases.titleColor ?? DEFAULT_HERO_PHRASES.titleColor ?? '#FFFFFF',
+        descColor: currentSettings.heroPhrases.descColor ?? DEFAULT_HERO_PHRASES.descColor ?? '#F8FAFC',
+        promoStyle: currentSettings.heroPhrases.promoStyle ?? DEFAULT_HERO_PHRASES.promoStyle ?? 'dark',
       });
     }
   }, [currentSettings.heroPhrases]);
@@ -71,6 +96,10 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
           promoBannerIcon: (phrases.promoBannerIcon ?? '💳').trim(),
           promoBannerText: (phrases.promoBannerText || '').trim(),
           promoBannerHref: (phrases.promoBannerHref || '/redotpay-promo-code').trim(),
+          textAlign: phrases.textAlign || 'center',
+          titleColor: phrases.titleColor || '#FFFFFF',
+          descColor: phrases.descColor || '#F8FAFC',
+          promoStyle: phrases.promoStyle || 'dark',
         }
       });
 
@@ -171,6 +200,39 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
       {/* Input Fields Grid */}
       <form onSubmit={handleSave} className="space-y-5">
         
+        {/* Text Alignment Selector */}
+        <div className="p-3.5 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-xs sm:text-sm font-bold text-[var(--admin-text)]">مكان وضع النصوص في البانر (المحاذاة)</p>
+            <p className="text-[11px] text-[var(--admin-text-muted)]">اختر يمين أو يسار إذا كان البانر يحتوي على رسمة في الجهة المقابلة</p>
+          </div>
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--admin-card)] border border-[var(--admin-border)] self-start sm:self-auto">
+            {[
+              { key: 'right' as const, label: 'يمين', icon: AlignRight },
+              { key: 'center' as const, label: 'وسط', icon: AlignCenter },
+              { key: 'left' as const, label: 'يسار', icon: AlignLeft },
+            ].map((opt) => {
+              const Icon = opt.icon;
+              const active = (phrases.textAlign || 'center') === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setPhrases((p) => ({ ...p, textAlign: opt.key }))}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    active
+                      ? 'bg-emerald-500 text-slate-950 shadow-xs'
+                      : 'text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* 1. Badge (الشارة العلوية) */}
         <div className="space-y-1.5">
           <label className="text-xs sm:text-sm font-bold text-[var(--admin-text)] flex items-center gap-2">
@@ -346,22 +408,103 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-[var(--admin-text-muted)] font-medium pl-1">أيقونات سريعة:</span>
-            {PROMO_QUICK_EMOJIS.map(emoji => (
-              <button
-                key={emoji}
-                type="button"
-                onClick={() => setPhrases(p => ({ ...p, promoBannerIcon: emoji }))}
-                className={`w-7 h-7 flex items-center justify-center rounded-lg text-sm border transition-all cursor-pointer ${
-                  phrases.promoBannerIcon === emoji
-                    ? 'bg-emerald-500/20 border-emerald-500/50 scale-110 shadow-xs'
-                    : 'bg-[var(--admin-card)] border-[var(--admin-border)] hover:bg-[var(--admin-hover)]'
-                }`}
-              >
-                {emoji}
-              </button>
-            ))}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-[var(--admin-text-muted)] font-medium pl-1">أيقونات سريعة:</span>
+              {PROMO_QUICK_EMOJIS.map(emoji => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => setPhrases(p => ({ ...p, promoBannerIcon: emoji }))}
+                  className={`w-7 h-7 flex items-center justify-center rounded-lg text-sm border transition-all cursor-pointer ${
+                    phrases.promoBannerIcon === emoji
+                      ? 'bg-emerald-500/20 border-emerald-500/50 scale-110 shadow-xs'
+                      : 'bg-[var(--admin-card)] border-[var(--admin-border)] hover:bg-[var(--admin-hover)]'
+                  }`}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+
+            {/* Promo Pill Style Selector */}
+            <div className="pt-2 border-t border-emerald-500/20 space-y-2">
+              <label className="text-xs font-bold text-[var(--admin-text)] block">
+                شكل وإطار زر RedotPay:
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { key: 'dark' as const, label: 'داكن بحدود مضيئة', cls: 'bg-slate-950/85 border-emerald-400/70 text-white' },
+                  { key: 'gradient' as const, label: 'تدرج زمردي متوهج', cls: 'bg-gradient-to-r from-emerald-400 to-teal-300 border-white/60 text-slate-950' },
+                  { key: 'gold' as const, label: 'ذهبي فاخر', cls: 'bg-gradient-to-r from-amber-300 to-yellow-400 border-amber-200 text-slate-950' },
+                  { key: 'white' as const, label: 'أبيض ناصع', cls: 'bg-white border-white text-slate-900' },
+                  { key: 'glass' as const, label: 'زجاجي شفاف', cls: 'bg-black/40 border-white/50 text-white' },
+                ].map((st) => {
+                  const active = (phrases.promoStyle || 'dark') === st.key;
+                  return (
+                    <button
+                      key={st.key}
+                      type="button"
+                      onClick={() => setPhrases((p) => ({ ...p, promoStyle: st.key }))}
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${st.cls} ${
+                        active ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-[var(--admin-bg)] scale-105' : 'opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+        </div>
+
+        {/* Text Colors Picker */}
+        <div className="p-4 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg)] grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-[var(--admin-text)] block">لون العنوان الرئيسي:</label>
+            <div className="flex items-center gap-2 flex-wrap">
+              <input
+                type="color"
+                value={phrases.titleColor || '#FFFFFF'}
+                onChange={(e) => setPhrases((p) => ({ ...p, titleColor: e.target.value }))}
+                className="w-9 h-9 rounded-lg border border-[var(--admin-border)] cursor-pointer bg-transparent"
+              />
+              {['#FFFFFF', '#FDE047', '#A7F3D0', '#BAE6FD', '#0F172A'].map((col) => (
+                <button
+                  key={col}
+                  type="button"
+                  onClick={() => setPhrases((p) => ({ ...p, titleColor: col }))}
+                  style={{ backgroundColor: col }}
+                  className={`w-7 h-7 rounded-full border cursor-pointer transition-transform ${
+                    (phrases.titleColor || '#FFFFFF').toUpperCase() === col ? 'ring-2 ring-emerald-500 scale-110' : 'border-slate-400/50'
+                  }`}
+                  title={col}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-[var(--admin-text)] block">لون الوصف الفرعي:</label>
+            <div className="flex items-center gap-2 flex-wrap">
+              <input
+                type="color"
+                value={phrases.descColor || '#F8FAFC'}
+                onChange={(e) => setPhrases((p) => ({ ...p, descColor: e.target.value }))}
+                className="w-9 h-9 rounded-lg border border-[var(--admin-border)] cursor-pointer bg-transparent"
+              />
+              {['#F8FAFC', '#E2E8F0', '#FDE68A', '#A7F3D0', '#1E293B'].map((col) => (
+                <button
+                  key={col}
+                  type="button"
+                  onClick={() => setPhrases((p) => ({ ...p, descColor: col }))}
+                  style={{ backgroundColor: col }}
+                  className={`w-7 h-7 rounded-full border cursor-pointer transition-transform ${
+                    (phrases.descColor || '#F8FAFC').toUpperCase() === col ? 'ring-2 ring-emerald-500 scale-110' : 'border-slate-400/50'
+                  }`}
+                  title={col}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </form>
@@ -376,51 +519,119 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
           <span className="text-[10px] bg-black/10 dark:bg-white/10 px-2 py-0.5 rounded font-mono">LIVE PREVIEW</span>
         </div>
 
-        <div className="relative rounded-2xl overflow-hidden p-6 sm:p-8 bg-gradient-to-b from-slate-900 via-black to-slate-950 text-white text-center border border-white/10 shadow-xl space-y-3 sm:space-y-4">
-          {/* Badge */}
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-white/20 text-xs font-medium text-white/90 bg-black/40 backdrop-blur-md shadow-xs">
-              <span>{phrases.badge || 'متجر المنتجات الرقمية الأول في الجزائر'}</span>
-            </div>
-          </div>
+        {(() => {
+          const previewPromoClasses: Record<string, string> = {
+            dark: 'bg-slate-950/80 border border-emerald-400/70 text-white shadow-[0_4px_16px_rgba(0,0,0,0.3)]',
+            gradient: 'bg-gradient-to-r from-emerald-400 to-teal-300 border border-white/60 text-slate-950 shadow-[0_4px_18px_rgba(16,185,129,0.4)]',
+            gold: 'bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 border border-amber-200 text-slate-950 shadow-[0_4px_18px_rgba(245,158,11,0.35)]',
+            white: 'bg-white border border-white text-slate-900 shadow-lg',
+            glass: 'bg-black/35 border border-white/45 text-white backdrop-blur-md shadow-sm',
+          };
+          const previewPromoCls = previewPromoClasses[phrases.promoStyle || 'dark'] || previewPromoClasses.dark;
+          const previewPromoText = (phrases.promoBannerText || '').trim();
+          const scaleFactor = (typeof activeBanner?.scale === 'number' ? activeBanner.scale : 100) / 100;
 
-          {/* Title */}
-          <h3 className="text-lg sm:text-2xl md:text-3xl font-black text-white tracking-tight leading-snug">
-            <span className="block">
-              {renderPreviewTitle1(phrases.titleLine1)}
-            </span>
-            <span className="block mt-0.5 sm:mt-1 text-white">
-              {phrases.titleLine2 || 'بدفع إلكتروني آمن'}
-            </span>
-          </h3>
+          return (
+            <div
+              className="relative overflow-hidden rounded-[20px] flex items-center gap-3 min-h-[120px] sm:min-h-[155px] shadow-lg"
+              style={{
+                padding: 'clamp(12px, 2vw, 22px) clamp(14px, 3vw, 28px)',
+                background:
+                  'linear-gradient(135deg, var(--hero-grad-start) 0%, var(--hero-grad-mid) 55%, var(--hero-grad-end) 100%)',
+              }}
+            >
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: 'linear-gradient(90deg, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0.22) 100%)',
+                }}
+              />
 
-          {/* Desc */}
-          <p className="text-xs sm:text-sm text-white/80 max-w-xl mx-auto font-medium leading-relaxed">
-            {phrases.description || 'كتب، قوالب جاهزة، واشتراكات مدفوعة مع تسليم فوري وتلقائي مباشرة بعد الدفع.'}
-          </p>
+              {/* Text Column (Right in RTL) */}
+              <div className="relative z-10 flex-1 min-w-0 space-y-1.5 sm:space-y-2.5 text-start">
+                {phrases.badge && (
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-white/25 text-xs font-semibold text-white bg-black/25 backdrop-blur-sm max-w-full truncate">
+                    <span className="truncate">{phrases.badge}</span>
+                  </div>
+                )}
 
-          {/* Features */}
-          <div className="pt-1 flex flex-wrap justify-center gap-4 sm:gap-6 text-xs sm:text-sm font-bold">
-            <div className="flex items-center gap-1.5 text-emerald-400">
-              <ShieldCheck className="w-4 h-4" />
-              <span>{phrases.feature1 || 'بوابات دفع رسمية جزائرية'}</span>
-            </div>
-            <div className="flex items-center gap-1.5 text-indigo-400">
-              <Headphones className="w-4 h-4" />
-              <span>{phrases.feature2 || 'دعم فني متواصل 24/7'}</span>
-            </div>
-          </div>
+                {(phrases.titleLine1 || phrases.titleLine2) && (
+                  <h3
+                    className="font-black tracking-tight"
+                    style={{
+                      color: phrases.titleColor || '#FFFFFF',
+                      fontSize: 'clamp(14px, 2.6vw, 28px)',
+                      lineHeight: 1.3,
+                      textShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+                    }}
+                  >
+                    {phrases.titleLine1 && <span>{phrases.titleLine1}</span>}
+                    {phrases.titleLine1 && phrases.titleLine2 ? ' ' : ''}
+                    {phrases.titleLine2 && <span>{phrases.titleLine2}</span>}
+                  </h3>
+                )}
 
-          {/* Promo Banner Button Preview */}
-          {phrases.promoBannerEnabled !== false && (
-            <div className="pt-1 flex justify-center">
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-bold shadow-md">
-                {phrases.promoBannerIcon ? <span>{phrases.promoBannerIcon}</span> : null}
-                <span>{phrases.promoBannerText || 'كود خصم RedotPay (خصم 2$ - 20$ + هدية 5$)'}</span>
-              </span>
+                {phrases.description && (
+                  <p
+                    className="font-medium max-w-xl leading-snug"
+                    style={{
+                      color: phrases.descColor || '#F8FAFC',
+                      fontSize: 'clamp(11px, 1.5vw, 14px)',
+                      textShadow: '0 1px 4px rgba(0, 0, 0, 0.22)',
+                    }}
+                  >
+                    {phrases.description}
+                  </p>
+                )}
+
+                {(phrases.feature1 || phrases.feature2) && (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-white">
+                    {phrases.feature1 && (
+                      <div className="inline-flex items-center gap-1.5 max-w-full truncate">
+                        <ShieldCheck className="w-4 h-4 text-emerald-200 shrink-0" />
+                        <span className="truncate">{phrases.feature1}</span>
+                      </div>
+                    )}
+                    {phrases.feature2 && (
+                      <div className="inline-flex items-center gap-1.5 max-w-full truncate">
+                        <Headphones className="w-4 h-4 text-cyan-200 shrink-0" />
+                        <span className="truncate">{phrases.feature2}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {phrases.promoBannerEnabled !== false && previewPromoText && (
+                  <div className="pt-1">
+                    <span
+                      className={`inline-flex items-center gap-1.5 sm:gap-2 max-w-full px-2.5 py-1 sm:px-4 sm:py-1.5 rounded-full font-bold leading-tight ${previewPromoCls}`}
+                      style={{ fontSize: 'clamp(9.5px, 1.4vw, 13px)' }}
+                    >
+                      {phrases.promoBannerIcon ? <span className="shrink-0">{phrases.promoBannerIcon}</span> : null}
+                      <span>{previewPromoText}</span>
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Artwork Column (Left in RTL) */}
+              {activeBanner?.imageUrl && (
+                <div
+                  className="relative z-10 shrink-0 flex items-center justify-center"
+                  style={{ width: `calc(clamp(90px, 28%, 260px) * ${scaleFactor})` }}
+                >
+                  <img
+                    src={activeBanner.imageUrl}
+                    alt="Store Artwork Preview"
+                    className="w-full h-auto object-contain block rounded-xl"
+                    style={{ maxHeight: `calc(clamp(85px, 14vw, 145px) * ${scaleFactor})` }}
+                  />
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          );
+        })()}
       </div>
 
     </div>

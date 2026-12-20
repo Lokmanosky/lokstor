@@ -29,6 +29,10 @@ export interface HeroPhrasesConfig {
   promoBannerIcon?: string;
   promoBannerText?: string;
   promoBannerHref?: string;
+  textAlign?: 'right' | 'center' | 'left';
+  titleColor?: string;
+  descColor?: string;
+  promoStyle?: 'dark' | 'gradient' | 'gold' | 'white' | 'glass';
 }
 
 export const DEFAULT_HERO_PHRASES: HeroPhrasesConfig = {
@@ -42,6 +46,10 @@ export const DEFAULT_HERO_PHRASES: HeroPhrasesConfig = {
   promoBannerIcon: '💳',
   promoBannerText: 'كود خصم RedotPay (خصم 2$ - 20$ + هدية 5$)',
   promoBannerHref: '/redotpay-promo-code',
+  textAlign: 'center',
+  titleColor: '#FFFFFF',
+  descColor: '#F8FAFC',
+  promoStyle: 'dark',
 };
 
 export interface StoreSettings {

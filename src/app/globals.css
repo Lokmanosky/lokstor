@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -12,7 +11,9 @@
 }
 
 :root {
-  --font-cairo: 'Cairo', sans-serif;
+  --hero-grad-start: #10C97F;
+  --hero-grad-mid:   #0B9CA8;
+  --hero-grad-end:   #075E73;
   --background: #0f172a;
   --foreground: #f8fafc;
 }
