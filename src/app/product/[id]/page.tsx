@@ -858,9 +858,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                     {selectedVariant.originalPrice.toLocaleString('en-US')} {t('common.currency')}
                   </span>
                 )}
-                {Boolean(product.enableUsdPricing) && (
+                {(Boolean(storeSettings.showUsdGlobally) || Boolean(product.enableUsdPricing)) && (
                   <span className="text-xs font-bold text-[var(--store-text-muted)] tabular-nums">
-                    (~{selectedVariant && (selectedVariant as any).priceUsd ? (selectedVariant as any).priceUsd : (product as any)?.priceUsd && !selectedVariant ? (product as any).priceUsd : Math.round((displayPrice / ((product as any)?.dollarRate || 250)) * 100) / 100}$)
+                    (~{selectedVariant && (selectedVariant as any).priceUsd ? (selectedVariant as any).priceUsd : (product as any)?.priceUsd && !selectedVariant ? (product as any).priceUsd : Math.round((displayPrice / ((product as any)?.dollarRate || storeSettings.dollarRate || 250)) * 100) / 100} {lang === 'ar' ? 'دولار' : '$'})
                   </span>
                 )}
               </div>

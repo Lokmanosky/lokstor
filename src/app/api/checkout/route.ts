@@ -148,7 +148,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { productId, customerName, customerPhone, paymentMethod = 'chargily', customAmount, variantId, customFieldsData, fcmToken, quantity = 1, discountCode, customerEmail } = validationResult.data as any;
+    const { productId, customerName, customerPhone, paymentMethod = 'chargily', customAmount, variantId, customFieldsData, fcmToken, quantity = 1, discountCode, customerEmail, cartItems } = validationResult.data as any;
 
     // 3. Clean inputs
     const cleanEmail = sanitizeText(tokenEmail || customerEmail || '').toLowerCase().trim();
@@ -158,75 +158,6 @@ export async function POST(req: NextRequest) {
     const cleanName = sanitizeText(customerName) || (tokenEmail ? tokenEmail.split('@')[0] : 'عميل');
     const cleanPhone = customerPhone ? sanitizeText(customerPhone) : undefined;
 
-    // 4. Fetch Product from Firestore or local fallback
-    let product: Product | null = null;
-    
-    if (adminDb) {
-      try {
-        const prodDoc = await adminDb.collection('products').doc(productId).get();
-        if (prodDoc.exists) {
-          product = { id: prodDoc.id, ...prodDoc.data() } as Product;
-        }
-      } catch (e) {}
-    }
-
-    if (!product) {
-      try {
-        const docRef = doc(db, 'products', productId);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          product = { id: docSnap.id, ...docSnap.data() } as Product;
-        }
-      } catch (err) {}
-    }
-
-    if (!product) {
-      const seedProd = INITIAL_PRODUCTS.find((p) => p.id === productId);
-      if (seedProd) product = seedProd;
-    }
-
-    if (!product) {
-      return NextResponse.json({ success: false, error: 'المنتج المطلوب غير موجود أو تم حذفه' }, { status: 404 });
-    }
-
-    // Check stock for strictly inventory-limited items
-    // Strict stock check - no bypass
-    const isOutOfStock = Boolean(
-      product.status === 'out_of_stock' ||
-      (product.stockType === 'numeric'
-        ? (!product.unlimitedStock && typeof product.stock === 'number' && product.stock <= 0)
-        : (product.stockLinks && Array.isArray(product.stockLinks) ? product.stockLinks.length === 0 : typeof product.stock === 'number' && product.stock <= 0))
-    );
-    if (isOutOfStock) {
-      return NextResponse.json(
-        { success: false, error: 'عذراً، لقد تم نفاذ كمية هذا المنتج من المخزون حالياً ولا يمكن إتمام عملية الشراء.' },
-        { status: 400 }
-      );
-    }
-
-    // Reject if requested quantity exceeds available finite stock
-    if (quantity > 1) {
-      const availableStock = product.stockType === 'units'
-        ? (product.stockLinks?.length ?? 0)
-        : (product.unlimitedStock ? Infinity : (product.stock ?? 0));
-      if (availableStock !== Infinity && quantity > availableStock) {
-        return NextResponse.json(
-          { success: false, error: `الكمية المطلوبة (${quantity}) تتجاوز المخزون المتوفر (${availableStock}).` },
-          { status: 400 }
-        );
-      }
-    }
-
-    // 5. Generate Order ID & Guest Access Token
-    const orderId = 'ord_' + crypto.randomBytes(8).toString('hex');
-    const guestAccessToken = crypto.randomBytes(16).toString('hex');
-    
-    // Dynamic Base URL detection (works on Vercel, localhost, custom domains)
-    const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
-    const proto = req.headers.get('x-forwarded-proto') || 'https';
-    const baseUrl = host ? `${proto}://${host}` : (process.env.NEXT_PUBLIC_BASE_URL || 'https://lokstor.vercel.app');
-
-            // 5.5. Resolve Selected Variant Price & Details
     const DEFAULT_COD_VARIANTS = [
       { id: 'cod_80', name: '80 CP', price: 290, image: '/images/game-coin.jpg' },
       { id: 'cod_420', name: '420 CP', price: 1390, image: '/images/game-coin.jpg' },
@@ -238,26 +169,137 @@ export async function POST(req: NextRequest) {
       { id: 'cod_pass_m', name: 'تذكرة الإمداد الشهرية', price: 990, image: '/images/game-coin.jpg' },
     ];
 
-    let finalOrderPrice = product.price;
-    let selectedVariantObj: any = null;
-
-    if (variantId) {
-      let foundVar = product.variants?.find((v: any) => v.id === variantId);
-      if (!foundVar) {
-        foundVar = DEFAULT_COD_VARIANTS.find((v: any) => v.id === variantId);
+    async function fetchProductById(pid: string): Promise<Product | null> {
+      if (adminDb) {
+        try {
+          const prodDoc = await adminDb.collection('products').doc(pid).get();
+          if (prodDoc.exists) return { id: prodDoc.id, ...prodDoc.data() } as Product;
+        } catch (e) {}
       }
-      if (foundVar) {
-        finalOrderPrice = Number(foundVar.price);
-        selectedVariantObj = {
-          id: foundVar.id,
-          name: foundVar.name,
-          price: Number(foundVar.price),
-          image: foundVar.image || '/images/game-coin.jpg',
-        };
-      }
-    } else if (product.priceUnspecified && customAmount && customAmount > 0) {
-      finalOrderPrice = Number(customAmount);
+      try {
+        const docSnap = await getDoc(doc(db, 'products', pid));
+        if (docSnap.exists()) return { id: docSnap.id, ...docSnap.data() } as Product;
+      } catch (err) {}
+      return INITIAL_PRODUCTS.find((p) => p.id === pid) || null;
     }
+
+    let product: Product | null = null;
+    let finalOrderPrice = 0;
+    let selectedVariantObj: any = null;
+    let resolvedCartItems: any[] | null = null;
+
+    if (productId === 'cart' && Array.isArray(cartItems) && cartItems.length > 0) {
+      resolvedCartItems = [];
+      for (const ci of cartItems) {
+        const [rawId, ...rest] = String(ci.id).split('_');
+        const itemVariantId = rest.join('_');
+        const itemQty = Math.max(1, Number(ci.quantity || 1));
+        const p = await fetchProductById(rawId);
+        if (!p) {
+          return NextResponse.json({ success: false, error: 'أحد المنتجات في السلة غير موجود أو تم حذفه' }, { status: 404 });
+        }
+        const itemOutOfStock = Boolean(
+          p.status === 'out_of_stock' ||
+          (p.stockType === 'numeric'
+            ? (!p.unlimitedStock && typeof p.stock === 'number' && p.stock <= 0)
+            : (p.stockLinks && Array.isArray(p.stockLinks) ? p.stockLinks.length === 0 : typeof p.stock === 'number' && p.stock <= 0))
+        );
+        if (itemOutOfStock) {
+          return NextResponse.json({ success: false, error: `عذراً، نفذت كمية "${p.name}" من المخزون.` }, { status: 400 });
+        }
+
+        let unitPrice = Number(p.price || 0);
+        let itemName = p.name;
+        if (itemVariantId) {
+          const foundVar = p.variants?.find((v: any) => v.id === itemVariantId) || DEFAULT_COD_VARIANTS.find((v: any) => v.id === itemVariantId);
+          if (foundVar) {
+            unitPrice = Number(foundVar.price);
+            itemName = `${p.name} (${foundVar.name})`;
+          }
+        }
+        finalOrderPrice += unitPrice * itemQty;
+        resolvedCartItems.push({
+          id: rawId,
+          variantId: itemVariantId || undefined,
+          name: itemName,
+          price: unitPrice,
+          quantity: itemQty,
+          imageUrl: (p.imageUrl || p.image || '').replace(/^"+|"+$/g, ''),
+        });
+      }
+
+      const combinedName = resolvedCartItems
+        .map((i) => (i.quantity > 1 ? `${i.name} ×${i.quantity}` : i.name))
+        .join(' + ');
+
+      product = {
+        id: 'cart',
+        name: combinedName,
+        price: finalOrderPrice,
+        currency: 'dzd',
+        type: 'digital',
+      } as Product;
+    } else {
+      // 4. Fetch Single Product from Firestore or local fallback
+      product = await fetchProductById(productId);
+
+      if (!product) {
+        return NextResponse.json({ success: false, error: 'المنتج المطلوب غير موجود أو تم حذفه' }, { status: 404 });
+      }
+
+      const isOutOfStock = Boolean(
+        product.status === 'out_of_stock' ||
+        (product.stockType === 'numeric'
+          ? (!product.unlimitedStock && typeof product.stock === 'number' && product.stock <= 0)
+          : (product.stockLinks && Array.isArray(product.stockLinks) ? product.stockLinks.length === 0 : typeof product.stock === 'number' && product.stock <= 0))
+      );
+      if (isOutOfStock) {
+        return NextResponse.json(
+          { success: false, error: 'عذراً، لقد تم نفاذ كمية هذا المنتج من المخزون حالياً ولا يمكن إتمام عملية الشراء.' },
+          { status: 400 }
+        );
+      }
+
+      if (quantity > 1) {
+        const availableStock = product.stockType === 'units'
+          ? (product.stockLinks?.length ?? 0)
+          : (product.unlimitedStock ? Infinity : (product.stock ?? 0));
+        if (availableStock !== Infinity && quantity > availableStock) {
+          return NextResponse.json(
+            { success: false, error: `الكمية المطلوبة (${quantity}) تتجاوز المخزون المتوفر (${availableStock}).` },
+            { status: 400 }
+          );
+        }
+      }
+
+      finalOrderPrice = product.price;
+      if (variantId) {
+        let foundVar = product.variants?.find((v: any) => v.id === variantId);
+        if (!foundVar) {
+          foundVar = DEFAULT_COD_VARIANTS.find((v: any) => v.id === variantId);
+        }
+        if (foundVar) {
+          finalOrderPrice = Number(foundVar.price);
+          selectedVariantObj = {
+            id: foundVar.id,
+            name: foundVar.name,
+            price: Number(foundVar.price),
+            image: foundVar.image || '/images/game-coin.jpg',
+          };
+        }
+      } else if (product.priceUnspecified && customAmount && customAmount > 0) {
+        finalOrderPrice = Number(customAmount);
+      }
+    }
+
+    // 5. Generate Order ID & Guest Access Token
+    const orderId = 'ord_' + crypto.randomBytes(8).toString('hex');
+    const guestAccessToken = crypto.randomBytes(16).toString('hex');
+    
+    // Dynamic Base URL detection (works on Vercel, localhost, custom domains)
+    const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
+    const proto = req.headers.get('x-forwarded-proto') || 'https';
+    const baseUrl = host ? `${proto}://${host}` : (process.env.NEXT_PUBLIC_BASE_URL || 'https://lokstor.vercel.app');
 
     // 5.6. Handle Discount Code Server-Side
     let appliedDiscount: any = null;
@@ -327,6 +369,10 @@ export async function POST(req: NextRequest) {
 
     if (selectedVariantObj) {
       orderData.selectedVariant = selectedVariantObj;
+    }
+    if (resolvedCartItems && resolvedCartItems.length > 0) {
+      orderData.cartItems = resolvedCartItems;
+      orderData.metadata = { items: resolvedCartItems };
     }
     if (customFieldsData && typeof customFieldsData === 'object' && Object.keys(customFieldsData).length > 0) {
       orderData.customFieldsData = customFieldsData;

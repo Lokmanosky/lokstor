@@ -223,13 +223,7 @@ export default function CartPage() {
               disabled={items.length === 0}
               onClick={() => {
                 if (items.length === 0) return;
-                const firstItem = items[0];
-                const [rawId, ...rest] = firstItem.id.split('_');
-                const variantId = rest.join('_');
-                const targetUrl = variantId
-                  ? `/checkout/${rawId}?variant=${encodeURIComponent(variantId)}`
-                  : `/checkout/${rawId}`;
-                router.push(targetUrl);
+                router.push('/checkout/cart');
               }}
               className="w-full py-3.5 bg-[var(--store-primary)] text-white font-bold rounded-lg hover:brightness-110 transition-all flex items-center justify-center gap-2 shadow-lg shadow-[var(--store-primary)]/20 disabled:opacity-50 disabled:shadow-none cursor-pointer"
             >

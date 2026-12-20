@@ -6,6 +6,7 @@ import { db } from '@/lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { Product, ProductVariant } from '@/types';
 import { useAuth } from '@/lib/auth-context';
+import { useCart } from '@/lib/cart-context';
 import { useTranslation } from '@/lib/i18n-context';
 import { useStoreSettings } from '@/lib/store-settings';
 import { 
@@ -55,6 +56,8 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
 
   // Form states
   const { user } = useAuth();
+  const { items: cartItems, totalPrice: cartTotalPrice, clearCart } = useCart();
+  const isCartCheckout = productId === 'cart';
   const [customerEmail, setCustomerEmail] = useState<string>('');
   const [customerName, setCustomerName] = useState<string>('');
   const [gameInfo, setGameInfo] = useState<Record<string, string>>({});
@@ -84,7 +87,7 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
     }
   }, []);
 
-  const { paymentGateways, redotpayId, redotpayAccountName, binanceUid, binanceAddress } = useStoreSettings();
+  const { paymentGateways, redotpayId, redotpayAccountName, binanceUid, binanceAddress, showUsdGlobally, dollarRate: globalDollarRate } = useStoreSettings();
 
   const activeRedotpayId = redotpayId || '1622725404';
   const activeRedotpayName = redotpayAccountName || 'Lokmanosky';
@@ -153,9 +156,31 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
     });
   }, [params]);
 
-  // 2. Fetch product details
+  // 2. Fetch product details (or build synthetic cart product)
   useEffect(() => {
     if (!productId) return;
+
+    if (productId === 'cart') {
+      if (cartItems.length === 0) {
+        setProduct(null);
+      } else {
+        const combinedName = cartItems
+          .map((i) => (i.quantity > 1 ? `${i.name} ×${i.quantity}` : i.name))
+          .join(' + ');
+        setProduct({
+          id: 'cart',
+          name: combinedName,
+          price: cartTotalPrice,
+          imageUrl: cartItems[0]?.imageUrl || '',
+          fileType: lang === 'ar' ? `سلة المشتريات (${cartItems.length})` : `Cart (${cartItems.length})`,
+          type: 'digital',
+          stockType: 'numeric',
+          unlimitedStock: true,
+        } as Product);
+      }
+      setLoadingProduct(false);
+      return;
+    }
 
     async function loadProduct() {
       try {
@@ -175,7 +200,7 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
     }
 
     loadProduct();
-  }, [productId]);
+  }, [productId, cartItems, cartTotalPrice, lang]);
 
   // Load selected variant with fallback support
   useEffect(() => {
@@ -222,21 +247,28 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
     return base;
   }, [selectedVariant, product, customAmount, appliedDiscount]);
 
-  // Dynamic USDT equivalent based on product dollar rate / priceUsd
+  // Dynamic Dollar equivalent based on global toggle / product enableUsdPricing / dollarRate / priceUsd
   const cryptoUsdtEquivalent = useMemo(() => {
+    const shouldShowUsd = Boolean(showUsdGlobally) || Boolean((product as any)?.enableUsdPricing);
+    if (!shouldShowUsd) {
+      return '';
+    }
+    const unitLabel = lang === 'ar' ? 'دولار' : '$';
     // If selected variant has a specific priceUsd defined and no discount applied
     if (!appliedDiscount && selectedVariant && (selectedVariant as any).priceUsd && (selectedVariant as any).priceUsd > 0) {
-      return `~${(selectedVariant as any).priceUsd}$ USDT`;
+      return `~${(selectedVariant as any).priceUsd} ${unitLabel}`;
     }
     // If product has specific priceUsd defined (and not custom amount or discount)
     if (!appliedDiscount && !selectedVariant && (product as any)?.priceUsd && (product as any).priceUsd > 0 && (!customAmount || customAmount === product?.price)) {
-      return `~${(product as any).priceUsd}$ USDT`;
+      return `~${(product as any).priceUsd} ${unitLabel}`;
     }
 
-    const rate = (product as any)?.dollarRate && (product as any).dollarRate > 0 ? Number((product as any).dollarRate) : 250;
+    const rate = (product as any)?.dollarRate && (product as any).dollarRate > 0
+      ? Number((product as any).dollarRate)
+      : (globalDollarRate && globalDollarRate > 0 ? Number(globalDollarRate) : 250);
     const approx = Math.max(0.5, Math.round((effectivePrice / rate) * 100) / 100);
-    return `~${approx}$ USDT`;
-  }, [effectivePrice, product, selectedVariant, customAmount, appliedDiscount]);
+    return `~${approx} ${unitLabel}`;
+  }, [effectivePrice, product, selectedVariant, customAmount, appliedDiscount, lang, showUsdGlobally, globalDollarRate]);
 
   const isGameProduct = Boolean(
     (product?.category && (product.category.includes('لعب') || product.category.includes('شحن'))) ||
@@ -360,6 +392,7 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
           customerEmail: finalEmail,
           paymentMethod,
           variantId: selectedVariant?.id || undefined,
+          cartItems: isCartCheckout ? cartItems.map((i) => ({ id: i.id, quantity: i.quantity })) : undefined,
           customFieldsData: Object.keys(gameInfo).length > 0 ? gameInfo : undefined,
           fcmToken: typeof window !== 'undefined' ? (localStorage.getItem('fcm_token') || undefined) : undefined,
           discountCode: searchParams.get('coupon') || undefined,
@@ -382,11 +415,12 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
         const orderRef = data.orderId.replace('ord_', '').slice(0, 8).toUpperCase();
         const methodTitle = paymentMethod === 'binance' ? 'Binance / USDT 🟡' : 'RedotPay 🔴';
         
+        const usdPart = cryptoUsdtEquivalent ? ` (${cryptoUsdtEquivalent})` : '';
         // Prepare prefilled Telegram message
         const telegramMessage = lang === 'ar'
           ? `مرحباً، أرغب في تأكيد شراء منتج عبر ${methodTitle}\n\n` +
             `📦 المنتج: ${product?.name}\n` +
-            `💰 المبلغ: ${effectivePrice.toLocaleString('en-US')} د.ج (${cryptoUsdtEquivalent})\n` +
+            `💰 المبلغ: ${effectivePrice.toLocaleString('en-US')} د.ج${usdPart}\n` +
             `👤 الاسم: ${finalName}\n` +
             `📧 البريد: ${finalEmail}\n` +
             `🔖 رقم الطلب: #${orderRef}\n` +
@@ -397,7 +431,7 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
           : lang === 'fr'
           ? `Bonjour, je souhaite confirmer mon achat via ${methodTitle}\n\n` +
             `📦 Produit : ${product?.name}\n` +
-            `💰 Montant : ${effectivePrice.toLocaleString('en-US')} DZD (${cryptoUsdtEquivalent})\n` +
+            `💰 Montant : ${effectivePrice.toLocaleString('en-US')} DZD${usdPart}\n` +
             `👤 Nom : ${finalName}\n` +
             `📧 E-mail : ${finalEmail}\n` +
             `🔖 Réf Commande : #${orderRef}\n` +
@@ -407,7 +441,7 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
             `Je vous envoie la capture du reçu de transfert maintenant.`
           : `Hello, I would like to confirm my purchase via ${methodTitle}\n\n` +
             `📦 Product: ${product?.name}\n` +
-            `💰 Amount: ${effectivePrice.toLocaleString('en-US')} DZD (${cryptoUsdtEquivalent})\n` +
+            `💰 Amount: ${effectivePrice.toLocaleString('en-US')} DZD${usdPart}\n` +
             `👤 Name: ${finalName}\n` +
             `📧 Email: ${finalEmail}\n` +
             `🔖 Order Ref: #${orderRef}\n` +
@@ -427,12 +461,14 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
           telegramUrl,
           method: paymentMethod,
         });
+        if (isCartCheckout) clearCart();
         setIsSubmitting(false);
         return;
       }
 
-      // Chargily redirect
+      // Chargily / OneClick redirect
       if (data.checkoutUrl) {
+        if (isCartCheckout) clearCart();
         setIsSubmitting(false);
         window.location.href = data.checkoutUrl;
       } else {
@@ -494,21 +530,44 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
             {t('checkout.orderSummary')}
           </h3>
 
-          <div className="flex items-center gap-4">
-            <img
-              src={(product.imageUrl || product.image || '').replace(/^"+|"+$/g, '')}
-              alt={product.name}
-              className="w-16 h-16 rounded-xl object-cover bg-slate-50 dark:bg-[#16181C] border-2 border-slate-300 dark:border-[#2C2E33] shrink-0"
-            />
-            <div className="space-y-1">
-              <h4 className="font-black text-sm text-black dark:text-white line-clamp-2 leading-snug">
-                {product.name} {selectedVariant ? `(${selectedVariant.name})` : ''}
-              </h4>
-              <span className="text-xs text-blue-950 dark:text-slate-400 font-bold block">
-                {product.fileType || t('checkout.defaultType')}
-              </span>
+          {isCartCheckout && cartItems.length > 0 ? (
+            <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+              {cartItems.map((item) => (
+                <div key={item.id} className="flex items-center gap-3 p-2 rounded-xl bg-slate-50 dark:bg-[#16181C] border border-slate-200 dark:border-[#2C2E33]">
+                  <img
+                    src={(item.imageUrl || '').replace(/^"+|"+$/g, '')}
+                    alt={item.name}
+                    className="w-12 h-12 rounded-lg object-cover border border-slate-200 dark:border-[#2C2E33] shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-bold text-xs text-black dark:text-white truncate">{item.name}</h4>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+                      {lang === 'ar' ? `الكمية: ${item.quantity}` : `Qty: ${item.quantity}`}
+                    </span>
+                  </div>
+                  <div className="text-xs font-black text-emerald-600 dark:text-emerald-400 shrink-0">
+                    {(item.price * item.quantity).toLocaleString('en-US')} {t('common.currency')}
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center gap-4">
+              <img
+                src={(product.imageUrl || product.image || '').replace(/^"+|"+$/g, '')}
+                alt={product.name}
+                className="w-16 h-16 rounded-xl object-cover bg-slate-50 dark:bg-[#16181C] border-2 border-slate-300 dark:border-[#2C2E33] shrink-0"
+              />
+              <div className="space-y-1">
+                <h4 className="font-black text-sm text-black dark:text-white line-clamp-2 leading-snug">
+                  {product.name} {selectedVariant ? `(${selectedVariant.name})` : ''}
+                </h4>
+                <span className="text-xs text-blue-950 dark:text-slate-400 font-bold block">
+                  {product.fileType || t('checkout.defaultType')}
+                </span>
+              </div>
+            </div>
+          )}
 
           {Object.keys(gameInfo).length > 0 && (
             <div className="p-3.5 bg-indigo-50/80 dark:bg-indigo-950/25 border-2 border-indigo-200 dark:border-indigo-900/40 rounded-xl space-y-2 text-xs text-right">
@@ -548,9 +607,11 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
                 <span className="text-emerald-600 dark:text-emerald-400 text-2xl font-black block leading-none">
                   {effectivePrice.toLocaleString('en-US')} {t('common.currency')}
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">
-                  ({cryptoUsdtEquivalent})
-                </span>
+                {cryptoUsdtEquivalent && (
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">
+                    ({cryptoUsdtEquivalent})
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -603,7 +664,7 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
                 )}
                 <div className="flex justify-between font-bold">
                   <span className="text-slate-600 dark:text-slate-400">{t('checkout.requiredAmount')}</span>
-                  <span className="text-emerald-700 dark:text-emerald-400 font-black">{effectivePrice.toLocaleString('en-US')} {t('common.currency')} ({cryptoUsdtEquivalent})</span>
+                  <span className="text-emerald-700 dark:text-emerald-400 font-black">{effectivePrice.toLocaleString('en-US')} {t('common.currency')}{cryptoUsdtEquivalent ? ` (${cryptoUsdtEquivalent})` : ''}</span>
                 </div>
               </div>
 
@@ -1088,7 +1149,7 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
                         </div>
                         <div className="flex items-start gap-2">
                           <span className="w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px] shrink-0 mt-0.5">2</span>
-                          <span>{lang === 'ar' ? <>الصق المعرّف <strong className="font-mono text-rose-600 dark:text-rose-400">{activeRedotpayId}</strong> وحوّل المبلغ المطلوب ({cryptoUsdtEquivalent}).</> : lang === 'fr' ? <>Collez l'ID <strong className="font-mono text-rose-600 dark:text-rose-400">{activeRedotpayId}</strong> et transférez le montant ({cryptoUsdtEquivalent}).</> : <>Paste ID <strong className="font-mono text-rose-600 dark:text-rose-400">{activeRedotpayId}</strong> and transfer ({cryptoUsdtEquivalent}).</>}</span>
+                          <span>{lang === 'ar' ? <>الصق المعرّف <strong className="font-mono text-rose-600 dark:text-rose-400">{activeRedotpayId}</strong> وحوّل المبلغ المطلوب{cryptoUsdtEquivalent ? ` (${cryptoUsdtEquivalent})` : ''}.</> : lang === 'fr' ? <>Collez l'ID <strong className="font-mono text-rose-600 dark:text-rose-400">{activeRedotpayId}</strong> et transférez le montant{cryptoUsdtEquivalent ? ` (${cryptoUsdtEquivalent})` : ''}.</> : <>Paste ID <strong className="font-mono text-rose-600 dark:text-rose-400">{activeRedotpayId}</strong> and transfer{cryptoUsdtEquivalent ? ` (${cryptoUsdtEquivalent})` : ''}.</>}</span>
                         </div>
                         <div className="flex items-start gap-2">
                           <span className="w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px] shrink-0 mt-0.5">3</span>
@@ -1249,7 +1310,7 @@ export default function CheckoutPage({ params }: { params: Promise<{ id: string 
                         </div>
                         <div className="flex items-start gap-2">
                           <span className="w-4 h-4 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-[10px] shrink-0 mt-0.5">2</span>
-                          <span>{lang === 'ar' ? <>حوّل المبلغ المطلوب ({cryptoUsdtEquivalent}).</> : lang === 'fr' ? <>Transférez le montant ({cryptoUsdtEquivalent}).</> : <>Transfer the required amount ({cryptoUsdtEquivalent}).</>}</span>
+                          <span>{lang === 'ar' ? <>حوّل المبلغ المطلوب{cryptoUsdtEquivalent ? ` (${cryptoUsdtEquivalent})` : ''}.</> : lang === 'fr' ? <>Transférez le montant{cryptoUsdtEquivalent ? ` (${cryptoUsdtEquivalent})` : ''}.</> : <>Transfer the required amount{cryptoUsdtEquivalent ? ` (${cryptoUsdtEquivalent})` : ''}.</>}</span>
                         </div>
                         <div className="flex items-start gap-2">
                           <span className="w-4 h-4 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-[10px] shrink-0 mt-0.5">3</span>

@@ -75,6 +75,7 @@ export interface StoreSettings {
   tickerEnabled?: boolean;
   tickerSpeed?: number; // duration in seconds (8s - 60s, default 25)
   dollarRate?: number; // USD exchange rate in DZD (e.g. 250)
+  showUsdGlobally?: boolean; // Global toggle to show approximate USD price across store
   paymentGateways?: PaymentGatewaysConfig;
   heroPhrases?: HeroPhrasesConfig;
   oneclickApiKey?: string;
@@ -110,6 +111,7 @@ const defaultSettings: StoreSettings = {
   tickerEnabled: true,
   tickerSpeed: 25,
   dollarRate: 250,
+  showUsdGlobally: false,
   paymentGateways: {
     chargilyEnabled: true,
     oneclickEnabled: true,
@@ -211,6 +213,7 @@ export function StoreSettingsProvider({ children }: { children: ReactNode }) {
             heroPhrases: updatedSettings.heroPhrases,
             paymentGateways: updatedSettings.paymentGateways,
             dollarRate: updatedSettings.dollarRate,
+            showUsdGlobally: updatedSettings.showUsdGlobally,
             forceRefreshTimestamp: updatedSettings.forceRefreshTimestamp,
             maintenanceMode: updatedSettings.maintenanceMode,
             maintenanceMessage: updatedSettings.maintenanceMessage,

@@ -52,6 +52,10 @@ export const checkoutSchema = z.object({
   customFieldsData: z.record(z.string(), z.string()).optional(),
   fcmToken: z.string().optional(),
   discountCode: z.string().optional(),
+  cartItems: z.array(z.object({
+    id: z.string().min(1),
+    quantity: z.number().min(1).max(20).optional().default(1),
+  })).optional(),
 });
 
 // Login Schema

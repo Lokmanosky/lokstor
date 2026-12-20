@@ -21,6 +21,7 @@ export default function SettingsPage() {
   const [logoUrl, setLogoUrl] = useState(currentSettings.logoImageUrl || '');
   const [adminNotificationEmail, setAdminNotificationEmail] = useState(currentSettings.adminNotificationEmail || 'admin@lokstor.dz');
   const [dollarRate, setDollarRate] = useState<number>(currentSettings.dollarRate || 250);
+  const [showUsdGlobally, setShowUsdGlobally] = useState<boolean>(Boolean(currentSettings.showUsdGlobally));
   const [paymentGateways, setPaymentGateways] = useState({
     chargilyEnabled: currentSettings.paymentGateways?.chargilyEnabled ?? true,
     oneclickEnabled: currentSettings.paymentGateways?.oneclickEnabled ?? true,
@@ -155,6 +156,9 @@ export default function SettingsPage() {
     if (currentSettings.dollarRate !== undefined) {
       setDollarRate(currentSettings.dollarRate);
     }
+    if (currentSettings.showUsdGlobally !== undefined) {
+      setShowUsdGlobally(Boolean(currentSettings.showUsdGlobally));
+    }
     if (currentSettings.paymentGateways) {
       setPaymentGateways({
         chargilyEnabled: currentSettings.paymentGateways.chargilyEnabled ?? true,
@@ -222,6 +226,7 @@ export default function SettingsPage() {
         logoImageUrl: finalLogoUrl,
         adminNotificationEmail: adminNotificationEmail.trim(),
         dollarRate: Number(dollarRate || 250),
+        showUsdGlobally: Boolean(showUsdGlobally),
         paymentGateways,
         oneclickApiKey: oneclickApiKey.trim(),
         chargilyApiKey: chargilyApiKey.trim(),
@@ -414,6 +419,28 @@ export default function SettingsPage() {
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <div className="pt-3 border-t border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-bold text-[var(--admin-text)]">
+                    إظهار السعر التقريبي بالدولار في كامل المتجر
+                  </div>
+                  <p className="text-[11px] text-[var(--admin-text-muted)]">
+                    يتحكم في إظهار أو إخفاء السعر بالدولار للكل، وإذا تم تفعيله داخل منتج بعينه يتم تقديم اختيار المنتج وسعره.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowUsdGlobally(prev => !prev)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${
+                    showUsdGlobally
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                      : 'bg-[var(--admin-bg)] text-[var(--admin-text-muted)] border-[var(--admin-border)] hover:text-[var(--admin-text)]'
+                  }`}
+                >
+                  {showUsdGlobally ? '✅ ظاهر في كامل المتجر' : '⏸️ مخفي (إلا للمنتجات المفعّلة)'}
+                </button>
               </div>
             </div>
 
