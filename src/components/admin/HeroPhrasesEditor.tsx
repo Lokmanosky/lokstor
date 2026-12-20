@@ -7,7 +7,7 @@ import { useStoreSettings, saveStoreSettings, DEFAULT_HERO_PHRASES, HeroPhrasesC
 import { logAdminActivity } from '@/lib/admin-logger';
 import { 
   Sparkles, Type, AlignLeft, AlignCenter, AlignRight, ShieldCheck, Headphones, 
-  Save, RotateCcw, Check, AlertCircle, Loader2, Eye, CreditCard, Link2
+  Save, RotateCcw, Check, AlertCircle, Loader2, Eye, CreditCard, Link2, Upload, Trash2
 } from 'lucide-react';
 
 const PROMO_QUICK_EMOJIS = ['💳', '🎁', '🔥', '✨', '⚡', '🚀', '💎', '🏷️'];
@@ -40,9 +40,14 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
     titleFontScale: currentSettings.heroPhrases?.titleFontScale ?? 100,
     descFontScale: currentSettings.heroPhrases?.descFontScale ?? 100,
     featuresFontScale: currentSettings.heroPhrases?.featuresFontScale ?? 100,
+    heroBgStart: currentSettings.heroPhrases?.heroBgStart ?? '#10C97F',
+    heroBgMid: currentSettings.heroPhrases?.heroBgMid ?? '#0B9CA8',
+    heroBgEnd: currentSettings.heroPhrases?.heroBgEnd ?? '#075E73',
+    heroBgImageUrl: currentSettings.heroPhrases?.heroBgImageUrl ?? '',
   }));
 
   const [saving, setSaving] = useState(false);
+  const [uploadingBg, setUploadingBg] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [activeBanner, setActiveBanner] = useState<{ imageUrl?: string; scale?: number } | null>(null);
 
@@ -83,6 +88,10 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
         titleFontScale: currentSettings.heroPhrases.titleFontScale ?? 100,
         descFontScale: currentSettings.heroPhrases.descFontScale ?? 100,
         featuresFontScale: currentSettings.heroPhrases.featuresFontScale ?? 100,
+        heroBgStart: currentSettings.heroPhrases.heroBgStart ?? '#10C97F',
+        heroBgMid: currentSettings.heroPhrases.heroBgMid ?? '#0B9CA8',
+        heroBgEnd: currentSettings.heroPhrases.heroBgEnd ?? '#075E73',
+        heroBgImageUrl: currentSettings.heroPhrases.heroBgImageUrl ?? '',
       });
     }
   }, [currentSettings.heroPhrases]);
@@ -118,6 +127,10 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
           titleFontScale: phrases.titleFontScale ?? 100,
           descFontScale: phrases.descFontScale ?? 100,
           featuresFontScale: phrases.featuresFontScale ?? 100,
+          heroBgStart: phrases.heroBgStart || '#10C97F',
+          heroBgMid: phrases.heroBgMid || '#0B9CA8',
+          heroBgEnd: phrases.heroBgEnd || '#075E73',
+          heroBgImageUrl: (phrases.heroBgImageUrl || '').trim(),
         }
       });
 
@@ -329,6 +342,65 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
                 className="w-28 accent-emerald-500 cursor-pointer"
               />
               <span className="font-mono text-emerald-500 w-9 text-left">{phrases.titleFontScale ?? 100}%</span>
+            </div>
+          </div>
+
+          {/* Custom Background Image Upload */}
+          <div className="pt-3 border-t border-[var(--admin-border)] flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="text-xs font-bold text-[var(--admin-text)]">أو رفع صورة خلفية مخصصة من جهازك:</div>
+              <p className="text-[11px] text-[var(--admin-text-muted)]">تُعرض بجودتها الكاملة مكان التدرج اللوني، ويمكنك إزالتها في أي وقت.</p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              {phrases.heroBgImageUrl && (
+                <div className="flex items-center gap-2">
+                  <img
+                    src={phrases.heroBgImageUrl}
+                    alt="خلفية البانر"
+                    className="w-16 h-9 rounded-lg object-cover border border-[var(--admin-border)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPhrases((p) => ({ ...p, heroBgImageUrl: '' }))}
+                    className="p-2 rounded-lg border border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500/20 cursor-pointer"
+                    title="إزالة صورة الخلفية"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer transition-colors shadow-xs">
+                {uploadingBg ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>{uploadingBg ? 'جاري الرفع...' : 'رفع صورة خلفية'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingBg}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setUploadingBg(true);
+                    try {
+                      const fd = new FormData();
+                      fd.append('image', file);
+                      const res = await fetch('/api/admin/upload-image', { method: 'POST', body: fd });
+                      const data = await res.json();
+                      if (data.success && data.url) {
+                        setPhrases((p) => ({ ...p, heroBgImageUrl: data.url }));
+                        notify('تم رفع صورة الخلفية! اضغط حفظ التعديلات لتطبيقها.');
+                      } else {
+                        notify(data.error || 'فشل رفع الصورة', 'error');
+                      }
+                    } catch {
+                      notify('حدث خطأ أثناء رفع صورة الخلفية', 'error');
+                    } finally {
+                      setUploadingBg(false);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+              </label>
             </div>
           </div>
         </div>
@@ -566,6 +638,128 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
             </div>
         </div>
 
+        {/* Hero Background Gradient Picker */}
+        <div className="p-4 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-[var(--admin-text)]">خلفية البانر (التدرج اللوني):</div>
+              <p className="text-[11px] text-[var(--admin-text-muted)]">تحكم بألوان التدرج الثلاثة لخلفية البانر أو اختر تدرجاً جاهزاً.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPhrases((p) => ({ ...p, heroBgStart: '#10C97F', heroBgMid: '#0B9CA8', heroBgEnd: '#075E73' }))}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 cursor-pointer"
+            >
+              استعادة الخلفية الافتراضية
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 text-xs font-bold text-[var(--admin-text)]">
+              <input
+                type="color"
+                value={phrases.heroBgStart || '#10C97F'}
+                onChange={(e) => setPhrases((p) => ({ ...p, heroBgStart: e.target.value }))}
+                className="w-8 h-8 rounded-lg border border-[var(--admin-border)] cursor-pointer bg-transparent"
+              />
+              <span>البداية</span>
+            </label>
+            <label className="flex items-center gap-2 text-xs font-bold text-[var(--admin-text)]">
+              <input
+                type="color"
+                value={phrases.heroBgMid || '#0B9CA8'}
+                onChange={(e) => setPhrases((p) => ({ ...p, heroBgMid: e.target.value }))}
+                className="w-8 h-8 rounded-lg border border-[var(--admin-border)] cursor-pointer bg-transparent"
+              />
+              <span>الوسط</span>
+            </label>
+            <label className="flex items-center gap-2 text-xs font-bold text-[var(--admin-text)]">
+              <input
+                type="color"
+                value={phrases.heroBgEnd || '#075E73'}
+                onChange={(e) => setPhrases((p) => ({ ...p, heroBgEnd: e.target.value }))}
+                className="w-8 h-8 rounded-lg border border-[var(--admin-border)] cursor-pointer bg-transparent"
+              />
+              <span>النهاية</span>
+            </label>
+            <div className="flex items-center gap-1.5 mr-auto">
+              {[
+                { name: 'الزمردي الحالي', s: '#10C97F', m: '#0B9CA8', e: '#075E73' },
+                { name: 'بنفسجي عصري', s: '#7C3AED', m: '#5B21B6', e: '#312E81' },
+                { name: 'أزرق ليلي', s: '#0EA5E9', m: '#0369A1', e: '#0F172A' },
+                { name: 'زمردي داكن', s: '#059669', m: '#065F46', e: '#022C22' },
+              ].map((preset) => (
+                <button
+                  key={preset.name}
+                  type="button"
+                  title={preset.name}
+                  onClick={() => setPhrases((p) => ({ ...p, heroBgStart: preset.s, heroBgMid: preset.m, heroBgEnd: preset.e }))}
+                  style={{ background: `linear-gradient(135deg, ${preset.s}, ${preset.m}, ${preset.e})` }}
+                  className="w-7 h-7 rounded-full border border-white/40 shadow-xs cursor-pointer hover:scale-110 transition-transform"
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Custom Background Image Upload */}
+          <div className="pt-3 border-t border-[var(--admin-border)] flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="text-xs font-bold text-[var(--admin-text)]">أو رفع صورة خلفية مخصصة من جهازك:</div>
+              <p className="text-[11px] text-[var(--admin-text-muted)]">تُعرض بجودتها الكاملة مكان التدرج اللوني، ويمكنك إزالتها في أي وقت.</p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              {phrases.heroBgImageUrl && (
+                <div className="flex items-center gap-2">
+                  <img
+                    src={phrases.heroBgImageUrl}
+                    alt="خلفية البانر"
+                    className="w-16 h-9 rounded-lg object-cover border border-[var(--admin-border)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPhrases((p) => ({ ...p, heroBgImageUrl: '' }))}
+                    className="p-2 rounded-lg border border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500/20 cursor-pointer"
+                    title="إزالة صورة الخلفية"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer transition-colors shadow-xs">
+                {uploadingBg ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>{uploadingBg ? 'جاري الرفع...' : 'رفع صورة خلفية'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingBg}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setUploadingBg(true);
+                    try {
+                      const fd = new FormData();
+                      fd.append('image', file);
+                      const res = await fetch('/api/admin/upload-image', { method: 'POST', body: fd });
+                      const data = await res.json();
+                      if (data.success && data.url) {
+                        setPhrases((p) => ({ ...p, heroBgImageUrl: data.url }));
+                        notify('تم رفع صورة الخلفية! اضغط حفظ التعديلات لتطبيقها.');
+                      } else {
+                        notify(data.error || 'فشل رفع الصورة', 'error');
+                      }
+                    } catch {
+                      notify('حدث خطأ أثناء رفع صورة الخلفية', 'error');
+                    } finally {
+                      setUploadingBg(false);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+
         {/* Text Colors Picker */}
         <div className="p-4 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg)] grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-2">
@@ -615,6 +809,65 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
               ))}
             </div>
           </div>
+
+          {/* Custom Background Image Upload */}
+          <div className="pt-3 border-t border-[var(--admin-border)] flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="text-xs font-bold text-[var(--admin-text)]">أو رفع صورة خلفية مخصصة من جهازك:</div>
+              <p className="text-[11px] text-[var(--admin-text-muted)]">تُعرض بجودتها الكاملة مكان التدرج اللوني، ويمكنك إزالتها في أي وقت.</p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              {phrases.heroBgImageUrl && (
+                <div className="flex items-center gap-2">
+                  <img
+                    src={phrases.heroBgImageUrl}
+                    alt="خلفية البانر"
+                    className="w-16 h-9 rounded-lg object-cover border border-[var(--admin-border)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPhrases((p) => ({ ...p, heroBgImageUrl: '' }))}
+                    className="p-2 rounded-lg border border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500/20 cursor-pointer"
+                    title="إزالة صورة الخلفية"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer transition-colors shadow-xs">
+                {uploadingBg ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>{uploadingBg ? 'جاري الرفع...' : 'رفع صورة خلفية'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingBg}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setUploadingBg(true);
+                    try {
+                      const fd = new FormData();
+                      fd.append('image', file);
+                      const res = await fetch('/api/admin/upload-image', { method: 'POST', body: fd });
+                      const data = await res.json();
+                      if (data.success && data.url) {
+                        setPhrases((p) => ({ ...p, heroBgImageUrl: data.url }));
+                        notify('تم رفع صورة الخلفية! اضغط حفظ التعديلات لتطبيقها.');
+                      } else {
+                        notify(data.error || 'فشل رفع الصورة', 'error');
+                      }
+                    } catch {
+                      notify('حدث خطأ أثناء رفع صورة الخلفية', 'error');
+                    } finally {
+                      setUploadingBg(false);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+              </label>
+            </div>
+          </div>
         </div>
       </form>
 
@@ -645,8 +898,9 @@ export default function HeroPhrasesEditor({ compact = false }: Props) {
               className="relative overflow-hidden rounded-[20px] flex items-center gap-3 min-h-[120px] sm:min-h-[155px] shadow-lg"
               style={{
                 padding: 'clamp(12px, 2vw, 22px) clamp(14px, 3vw, 28px)',
-                background:
-                  'linear-gradient(135deg, var(--hero-grad-start) 0%, var(--hero-grad-mid) 55%, var(--hero-grad-end) 100%)',
+                background: phrases.heroBgImageUrl
+                  ? `url("${phrases.heroBgImageUrl}") center / cover no-repeat, linear-gradient(135deg, ${phrases.heroBgStart || '#10C97F'} 0%, ${phrases.heroBgMid || '#0B9CA8'} 55%, ${phrases.heroBgEnd || '#075E73'} 100%)`
+                  : `linear-gradient(135deg, ${phrases.heroBgStart || '#10C97F'} 0%, ${phrases.heroBgMid || '#0B9CA8'} 55%, ${phrases.heroBgEnd || '#075E73'} 100%)`,
               }}
             >
               <div

@@ -13,6 +13,7 @@ import Link from 'next/link';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, role, isAdmin, loading, profileLoading, signOut } = useAuth();
+  const { lang } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   
@@ -127,7 +128,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  const { lang } = useTranslation();
   const isRtl = lang === 'ar';
 
   // Admin verified

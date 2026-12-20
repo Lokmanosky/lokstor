@@ -39,6 +39,10 @@ export interface HeroPhrasesConfig {
   titleFontScale?: number;
   descFontScale?: number;
   featuresFontScale?: number;
+  heroBgStart?: string;
+  heroBgMid?: string;
+  heroBgEnd?: string;
+  heroBgImageUrl?: string;
 }
 
 export const DEFAULT_HERO_PHRASES: HeroPhrasesConfig = {
@@ -62,6 +66,10 @@ export const DEFAULT_HERO_PHRASES: HeroPhrasesConfig = {
   titleFontScale: 100,
   descFontScale: 100,
   featuresFontScale: 100,
+  heroBgStart: '#10C97F',
+  heroBgMid: '#0B9CA8',
+  heroBgEnd: '#075E73',
+  heroBgImageUrl: '',
 };
 
 export interface StoreSettings {

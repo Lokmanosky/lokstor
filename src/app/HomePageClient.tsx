@@ -444,9 +444,17 @@ function ReviewsCarousel({ products = [] }: { products?: any[] }) {
 
 function HeroSection({
   banners,
+  bgStart,
+  bgMid,
+  bgEnd,
+  bgImageUrl,
   children,
 }: {
   banners: any[];
+  bgStart?: string;
+  bgMid?: string;
+  bgEnd?: string;
+  bgImageUrl?: string;
   children: React.ReactNode;
 }) {
   const [current, setCurrent] = useState(0);
@@ -467,8 +475,9 @@ function HeroSection({
         className="relative overflow-hidden rounded-[20px] flex items-center gap-3 min-h-[104px] md:min-h-[155px] shadow-lg"
         style={{
           padding: 'clamp(10px, 2vw, 20px) clamp(14px, 3vw, 28px)',
-          background:
-            'linear-gradient(135deg, var(--hero-grad-start) 0%, var(--hero-grad-mid) 55%, var(--hero-grad-end) 100%)',
+          background: bgImageUrl
+            ? `url("${bgImageUrl}") center / cover no-repeat, linear-gradient(135deg, ${bgStart || 'var(--hero-grad-start)'} 0%, ${bgMid || 'var(--hero-grad-mid)'} 55%, ${bgEnd || 'var(--hero-grad-end)'} 100%)`
+            : `linear-gradient(135deg, ${bgStart || 'var(--hero-grad-start)'} 0%, ${bgMid || 'var(--hero-grad-mid)'} 55%, ${bgEnd || 'var(--hero-grad-end)'} 100%)`,
         }}
       >
         {/* Subtle contrast vignette for >= 4.5:1 text readability */}
@@ -787,7 +796,13 @@ function HomePageContent({ initialProducts, initialCategories, initialBanners, i
       </div>
 
       {/* 1. Hero Section (Gradient + Separate Artwork + HTML Text) */}
-      <HeroSection banners={banners}>
+      <HeroSection
+        banners={banners}
+        bgStart={heroPhrases?.heroBgStart}
+        bgMid={heroPhrases?.heroBgMid}
+        bgEnd={heroPhrases?.heroBgEnd}
+        bgImageUrl={heroPhrases?.heroBgImageUrl}
+      >
         <div className="space-y-1.5 sm:space-y-2.5 text-start">
           {heroBadge && (
             <div

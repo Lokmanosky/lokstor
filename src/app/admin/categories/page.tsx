@@ -902,7 +902,7 @@ export default function CategoriesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-[var(--admin-text)] flex items-center gap-2">
-            أقسام المتجر & ترتيب المنتجات
+            الأقسام والواجهة & ترتيب المنتجات
             {saving && <span className="flex items-center gap-1 text-xs text-[var(--admin-text-muted)] font-normal"><Loader2 className="w-3 h-3 animate-spin" />يحفظ...</span>}
           </h1>
           <p className="text-sm text-[var(--admin-text-muted)] mt-0.5">
